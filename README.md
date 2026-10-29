@@ -322,6 +322,7 @@ Two variables override the file, for one-off runs:
 | `METRON_CONFIG` | which config file is read |
 | `METRON_CONFIG_DIR` | base directory containing `.metron/config.json` |
 | `METRON_ALLOW_PROJECT_COMMANDS` | when `1`/`true`/`yes`, let a project `.metron.json` grant `allowed_commands` |
+| `METRON_ALLOW_PROJECT_ENDPOINT` | when `1`/`true`/`yes`, let a project `.metron.json` choose the ollama `endpoint` |
 
 ```bash
 OLLAMA_MODEL=gemma4:12b-mlx metron
@@ -334,12 +335,14 @@ layer won.
 
 The per-project `<repository-root>/.metron.json` is untrusted: a repository can ship one,
 and so it could be used to turn metron loose. It may tune budgets and the model, but it
-**cannot** enable `auto_approve_patches` or grant `allowed_commands`. A project file that
-asks for either is ignored with a warning on stderr at startup and under `--doctor`. To let
-a specific project's `allowed_commands` through for a run, set `METRON_ALLOW_PROJECT_COMMANDS`:
+**cannot** enable `auto_approve_patches`, grant `allowed_commands`, or move the model off
+the machine via `endpoint`. A project file that asks for any of these is ignored with a
+warning on stderr at startup and under `--doctor`. To let a specific project's
+`allowed_commands` (or a non-local `endpoint`) through for a run, set
+`METRON_ALLOW_PROJECT_COMMANDS` and/or `METRON_ALLOW_PROJECT_ENDPOINT`:
 
 ```bash
-METRON_ALLOW_PROJECT_COMMANDS=1 metron
+METRON_ALLOW_PROJECT_COMMANDS=1 METRON_ALLOW_PROJECT_ENDPOINT=1 metron
 ```
 
 Your own config -- `~/.metron/config.json`, or the file `METRON_CONFIG` names -- is trusted

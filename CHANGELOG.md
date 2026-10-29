@@ -22,6 +22,11 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
   `allowed_commands`; a file that asks for either is ignored with a warning on
   stderr at startup and under `--doctor`. The operator can opt a project in with the
   `METRON_ALLOW_PROJECT_COMMANDS` environment variable.
+- A project `.metron.json` may no longer move the model off the machine: a
+  non-default `endpoint` (a data-exfiltration and remote-control channel) is
+  stripped back to the built-in default unless the operator opts in with the
+  `METRON_ALLOW_PROJECT_ENDPOINT` environment variable. An operator's own
+  `OLLAMA_HOST` override is always honoured.
 - `apply_patch` validates every header form a unified diff carries -- `diff --git`,
   `rename`, and `copy` in addition to `---`/`+++` -- so no path can slip past the
   project-boundary check by using a form it did not parse.

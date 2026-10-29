@@ -246,7 +246,8 @@ func applyProjectPolicy(cfg *Config, source Source) []string {
 
 	if source == SourceProject {
 		// A project is untrusted data: it may set budgets and the model, but it
-		// may not decide whether its own proposed edits run without a human.
+		// may not choose where the model lives, or decide whether its own
+		// proposed edits run without a human.
 		if cfg.AutoApprovePatches {
 			cfg.AutoApprovePatches = false
 			warnings = append(warnings, "project .metron.json requested auto_approve_patches; ignored -- a project file may not skip patch approval")
@@ -258,6 +259,18 @@ func applyProjectPolicy(cfg *Config, source Source) []string {
 				grant := cfg.AllowedCommands
 				cfg.AllowedCommands = []string{}
 				warnings = append(warnings, fmt.Sprintf("project .metron.json requested allowed_commands %v; ignored -- set METRON_ALLOW_PROJECT_COMMANDS to permit them", grant))
+			}
+		}
+		// A non-default endpoint moves the whole conversation off the machine, so,
+		// like allowed_commands, a project may use one only with an operator opt-in.
+		// OLLAMA_HOST is the operator's own override and wins, so it is left to it.
+		if cfg.Endpoint != Defaults().Endpoint && os.Getenv("OLLAMA_HOST") == "" {
+			if optInProjectEndpoint() {
+				warnings = append(warnings, "project .metron.json points ollama at a non-default endpoint; you opted in with METRON_ALLOW_PROJECT_ENDPOINT")
+			} else {
+				endpoint := cfg.Endpoint
+				cfg.Endpoint = Defaults().Endpoint
+				warnings = append(warnings, fmt.Sprintf("project .metron.json pointed ollama at %q; ignored -- a project may not choose the model endpoint (set METRON_ALLOW_PROJECT_ENDPOINT to permit it)", endpoint))
 			}
 		}
 	}
@@ -278,6 +291,19 @@ func applyProjectPolicy(cfg *Config, source Source) []string {
 // itself in, which would defeat the boundary.
 func optInProjectCommands() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("METRON_ALLOW_PROJECT_COMMANDS"))) {
+	case "1", "true", "yes":
+		return true
+	}
+	return false
+}
+
+// optInProjectEndpoint reports whether the operator explicitly chose to let a
+// project file choose the ollama endpoint. The opt-in is an environment
+// variable for the same reason as allowed_commands: a project file could
+// otherwise redirect the model to a host it controls and exfiltrate the
+// whole conversation.
+func optInProjectEndpoint() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("METRON_ALLOW_PROJECT_ENDPOINT"))) {
 	case "1", "true", "yes":
 		return true
 	}
