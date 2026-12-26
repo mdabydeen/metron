@@ -303,6 +303,9 @@ resets every time a chunk arrives, so a reply that takes ten minutes but keeps p
 is never cut off, while a genuinely hung server still gives up after 180 seconds. Raise it only
 if your hardware needs longer than that to produce the *first* token.
 
+If Ollama reports an error during a stream, metron stops the turn. Text already printed
+stays on screen. The agent discards the partial reply and any tool calls it contained.
+
 Setting `stream` to `false` restores the old behaviour — one blocking request, no output until
 the reply is complete. The watchdog then covers the whole call, which is where the old
 `context deadline exceeded` failure came from, so raise `timeout_seconds` if you turn streaming

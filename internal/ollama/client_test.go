@@ -427,6 +427,29 @@ func TestChatStreamsWithoutASink(t *testing.T) {
 	}
 }
 
+func TestChatDiscardsToolCallsWhenOllamaReportsAStreamError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/x-ndjson")
+		_, _ = w.Write([]byte(
+			`{"message":{"role":"assistant","content":"Checking "},"done":false}` + "\n" +
+				`{"message":{"tool_calls":[{"function":{"name":"view_slice","arguments":{"path":"a.go"}}}]},"done":false}` + "\n" +
+				`{"error":"model stopped"}` + "\n"))
+	}))
+	defer srv.Close()
+
+	var sink bytes.Buffer
+	got, err := NewClient(srv.URL, "m", streamOpts(&sink)).Chat(context.Background(), nil, nil)
+	if err == nil || !strings.Contains(err.Error(), "model stopped") {
+		t.Errorf("Chat() error = %v, want Ollama's error", err)
+	}
+	if got != nil {
+		t.Errorf("Chat() = %+v, want no reply or tool calls from the failed stream", got)
+	}
+	if sink.String() != "Checking " {
+		t.Errorf("sink = %q, want only the text already streamed", sink.String())
+	}
+}
+
 func TestChatEndsAStreamThatStopsWithoutDone(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// A server that closes the body mid-stream: EOF ends the reply rather

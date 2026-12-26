@@ -48,6 +48,7 @@ type ChatRequest struct {
 type ChatResponse struct {
 	Message Message `json:"message"`
 	Done    bool    `json:"done"`
+	Error   string  `json:"error,omitempty"`
 	// Ollama reports what the exchange actually cost. metron's whole premise is
 	// bounding that number, so it is measured rather than discarded.
 	PromptEvalCount int `json:"prompt_eval_count"`
@@ -285,6 +286,11 @@ func (c *Client) readStream(body io.Reader, watchdog *time.Timer) (*Reply, error
 				break
 			}
 			return nil, fmt.Errorf("decode stream: %w", err)
+		}
+		// A failure after HTTP 200 arrives in-band. Don't dispatch any tool
+		// calls accumulated before it as if the reply had completed.
+		if chunk.Error != "" {
+			return nil, fmt.Errorf("ollama stream error: %s", chunk.Error)
 		}
 		watchdog.Reset(c.opts.Timeout)
 
