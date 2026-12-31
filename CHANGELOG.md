@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). While metron
 is pre-1.0, the minor version is bumped for breaking changes to configuration or CLI flags.
 
+## [Unreleased]
+
+### Fixed
+
+- A streamed Ollama error now stops the turn before the agent can act on tool calls
+  from the partial reply.
+
 ## [0.2.0] — 2026-10-24
 
 ### Added
@@ -115,5 +122,6 @@ First tagged release. Everything below was developed before the changelog existe
 - Streaming replies, with an idle watchdog that bounds silence rather than total generation
   time, and Ctrl-C cancellation of a turn in progress.
 
+[Unreleased]: https://github.com/mdabydeen/metron/compare/v0.2.0...main
 [0.2.0]: https://github.com/mdabydeen/metron/releases/tag/v0.2.0
 [0.1.0]: https://github.com/mdabydeen/metron/releases/tag/v0.1.0
