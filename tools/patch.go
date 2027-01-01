@@ -3,7 +3,6 @@ package tools
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 )
@@ -38,10 +37,7 @@ func (e Env) ApplyPatch(diff string) (string, error) {
 	}
 
 	// 1. Dry run verification
-	checkCmd := exec.Command("git", "apply", "--check", "-")
-	checkCmd.Dir = e.Root
-	checkCmd.Stdin = strings.NewReader(diff)
-	if out, err := capture(checkCmd); err != nil {
+	if out, err := capture(e.gitApply(diff, "--check", "-")); err != nil {
 		// A missing git binary is an environment fault, not a bad patch.
 		if missing := missingBinary(err, "git", "apply_patch",
 			"report the change you would make instead"); missing != nil {
@@ -67,10 +63,7 @@ func (e Env) ApplyPatch(diff string) (string, error) {
 	done := e.recordEdit(written)
 
 	// 2. Real application
-	applyCmd := exec.Command("git", "apply", "-")
-	applyCmd.Dir = e.Root
-	applyCmd.Stdin = strings.NewReader(diff)
-	if out, err := capture(applyCmd); err != nil {
+	if out, err := capture(e.gitApply(diff, "-")); err != nil {
 		return fmt.Sprintf("Patch application failed:\n%s", string(out)), nil
 	}
 
@@ -95,10 +88,7 @@ func (e Env) refusePaths(paths []string) string {
 // "added<tab>deleted<tab>path". A rename lists only its new path; the old one is
 // named in a header patchTargets reads.
 func (e Env) patchedPaths(diff string) ([]string, error) {
-	cmd := exec.Command("git", "apply", "--numstat", "-z", "-")
-	cmd.Dir = e.Root
-	cmd.Stdin = strings.NewReader(diff)
-	out, err := cmd.Output()
+	out, err := e.gitApply(diff, "--numstat", "-z", "-").Output()
 	if err != nil {
 		return nil, err
 	}
