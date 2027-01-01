@@ -56,14 +56,10 @@ jobs:
         run: |
           go test -count=1 -run '^TestWindows|LineEndings|^TestApplyPatchAppliesUnifiedDiff|^TestUndo' -skip '^TestUndoPutsEverythingBack' ./tools
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git config --global core.autocrlf false # these compare files git checks out
           go test -count=1 -run 'Worktree|OneShot|InputJSON|JSON|^TestPlan|^TestEditor|^TestDiagnostics' ./cmd/metron
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           go test -count=1 ./internal/pathpolicy ./llm ./ollama ./openai
-
-      - name: Explore the whole suite
-        if: always()
-        continue-on-error: true
-        run: go test ./...
 
   test:
     name: Full suite
