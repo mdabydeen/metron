@@ -35,6 +35,12 @@ type Options struct {
 	// model calls. Zero means no limit.
 	MaxPromptTokens int
 
+	// SystemPromptExtra is added to the system prompt. Instructions are the
+	// project's own conventions, sent separately and labelled as such. Both are
+	// paid for on every request.
+	SystemPromptExtra string
+	Instructions      string
+
 	// RepoMapTokens budgets a structural summary of the project, added to the
 	// start of the conversation. Zero disables it. It is paid for on every
 	// request.

@@ -189,7 +189,17 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 	// A capability a config enabled -- or a project file tried to -- concerns the
 	// operator as much as a non-loopback endpoint does, so say so on stderr too.
 	writeCapabilityWarnings(errOut, res.Warnings, path, true)
+	instructions, err := env.ReadInstructions(cfg.InstructionsFile, cfg.InstructionsBytes)
+	if err != nil {
+		fmt.Fprintf(errOut, "\033[33mwarning: %s not used: %v\033[0m\n", cfg.InstructionsFile, err)
+	}
+	if instructions != "" {
+		// The repository wrote this text, so the operator should know it is in play.
+		fmt.Fprintf(errOut, "using project instructions from %s (%d bytes per request)\n", cfg.InstructionsFile, len(instructions))
+	}
 	opts := agent.Options{
+		SystemPromptExtra:    cfg.SystemPromptExtra,
+		Instructions:         instructions,
 		MaxTurns:             cfg.MaxTurns,
 		CompactThreshold:     cfg.CompactThreshold,
 		MaxHistoryMessages:   cfg.MaxHistoryMessages,
