@@ -29,6 +29,9 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
   built-in index is in use, since it covers Go only.
 - `find_symbol` reports where a definition ends as well as where it starts, and stops at 20
   matches.
+- `repo_map_tokens` gives the model a map of the project at the start of a session: the files
+  with the most recent commits first, with their Go symbols. Excluded files are left out, and
+  `/map` rebuilds it. Off by default, since it is paid for on every request.
 
 ### Changed
 
