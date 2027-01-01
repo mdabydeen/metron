@@ -60,7 +60,7 @@ the table. The tool surface is what makes that instruction enforceable rather th
 
 ## Requirements
 
-- **Go 1.26.6+** to build. The patch floor is security-sensitive because released binaries
+- **Go 1.26.12+** to build. The patch floor is security-sensitive because released binaries
   include the Go standard library.
 - **A running Ollama server** with a **tool-capable** model pulled. Tool calling is not
   optional here — without it the agent cannot see your code at all. Check with
