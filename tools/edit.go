@@ -24,7 +24,7 @@ func (e Env) EditFile(path, search, replace string, approve ...func(string) bool
 	}
 
 	state, err := readState(resolved)
-	original := state.data
+	original := string(state.data)
 	if err == nil && !state.exists {
 		err = os.ErrNotExist
 	}
@@ -44,13 +44,21 @@ func (e Env) EditFile(path, search, replace string, approve ...func(string) bool
 			"has nothing to anchor to. Quote the lines you want to replace.", path)
 	}
 
-	span, err := e.locate(string(original), search)
+	// The model never sees a CR, so a CRLF file is edited as LF and converted back.
+	crlf := usesCRLF(state.data)
+	if crlf {
+		original, search, replace = toLF(original), toLF(search), toLF(replace)
+	}
+	span, err := e.locate(original, search)
 	if err != nil {
 		return fmt.Sprintf("Edit failed in %s: %v", path, err)
 	}
 
-	updated := span.apply(string(original), replace)
-	preview := diffHunk(path, string(original), span, replace)
+	updated := span.apply(original, replace)
+	if crlf {
+		updated = toCRLF(updated)
+	}
+	preview := diffHunk(path, original, span, replace)
 	if span.strategy != ladder[0].name {
 		// Say when the quote did not match verbatim. A loose match is usually
 		// right, but "it matched ignoring indentation" is exactly the sentence

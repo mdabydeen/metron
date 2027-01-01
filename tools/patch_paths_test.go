@@ -59,7 +59,7 @@ func TestApplyPatchAcceptsAMissingFinalNewline(t *testing.T) {
 
 func TestApplyPatchStopsWhenGitCannotListItsFiles(t *testing.T) {
 	workdir(t)
-	shimDir(t, map[string]string{"git": "case \"$2\" in --numstat) exit 1;; esac\nexit 0\n"})
+	shimDir(t, map[string]string{"git": "case \"$*\" in *--numstat*) exit 1;; esac\nexit 0\n"})
 	got, err := defaultEnv(t).ApplyPatch(goodDiff)
 	if err != nil || !strings.Contains(got, "could not list") {
 		t.Fatalf("ApplyPatch() = %q, %v, want the patch rejected", got, err)
