@@ -285,6 +285,7 @@ cp metron.example.json .metron.json
 | `list_max_entries` | `60` | paths `list_files` will return |
 | `disabled_tools` | `[]` | tool names to withhold from the model entirely |
 | `edit_format` | `"diff"` | how edits are expressed: `diff` (`apply_patch`) or `search_replace` (`edit_file`) |
+| `excluded_paths` | credential files | globs no tool may read, list, search or edit; see below |
 | `allowed_commands` | `[]` | argv prefixes `run_command` may execute; empty withdraws the tool |
 | `command_timeout_seconds` | `120` | wall clock one `run_command` gets |
 | `max_command_output_bytes` | `4000` | combined output `run_command` returns |
@@ -305,6 +306,12 @@ is to raise `max_output_tokens`, or to set `think` to a lower level or `off` for
 allow it. `think` is sent only when set, so an unset value leaves existing configurations
 unchanged. Doctor warns when `think` is set for a model that does not advertise `thinking`.
 Reasoning text is discarded and never sent back to the model in later turns.
+
+**Excluded files.** By default no tool will list, search, read or edit `.env`, `.env.*`, `*.pem`,
+`*.key`, `credentials.json`, `.ssh/**` or `.aws/**`. Setting `excluded_paths` in your own config
+replaces that list, and `[]` turns it off. A pattern without a slash matches any path component,
+and `**` matches any number of directories. A project's `.metron.json` cannot change the list.
+Commands you allow for `run_command` are not covered: they can read whatever you can.
 
 **The default model is probably not yours.** `qwen2.5-coder:32b` is a placeholder; set `model`
 to something you have actually pulled and that reports the `tools` capability.
@@ -495,7 +502,7 @@ including exported credentials such as `GITHUB_TOKEN` and `AWS_*` variables. See
 [SECURITY.md](SECURITY.md).
 
 `list_files` follows `.gitignore`, but `view_slice` reads a named path directly, so it can still
-read a gitignored file such as a local `.env` when the model knows its name. Path confinement
+read a gitignored file when the model knows its name, unless `excluded_paths` covers it. Path confinement
 resolves and checks a path before using it; a concurrent symlink swap leaves a residual
 time-of-check-to-time-of-use risk, as described in [SECURITY.md](SECURITY.md).
 

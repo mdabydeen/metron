@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 )
 
@@ -23,6 +24,7 @@ func (e Env) ListFiles(pattern string) (string, error) {
 	if strings.TrimSpace(pattern) != "" {
 		args = append(args, "--glob="+pattern)
 	}
+	args = append(args, e.policy().RGArgs()...)
 	cmd := exec.Command("rg", args...)
 	cmd.Dir = e.Root
 	out, err := cmd.CombinedOutput()
@@ -44,6 +46,15 @@ func (e Env) ListFiles(pattern string) (string, error) {
 	}
 
 	lines := strings.Split(trimmed, "\n")
+	// The globs stop ripgrep reading excluded files; resolve also catches a
+	// symlink whose target is excluded.
+	lines = slices.DeleteFunc(lines, func(line string) bool {
+		_, err := e.resolve(line)
+		return err != nil
+	})
+	if len(lines) == 0 {
+		return "No files found.", nil
+	}
 	if len(lines) > e.Budgets.ListMaxEntries {
 		lines = lines[:e.Budgets.ListMaxEntries]
 		lines = append(lines, fmt.Sprintf("[truncated to %d entries; narrow with a glob]",

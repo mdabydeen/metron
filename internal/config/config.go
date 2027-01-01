@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/mdabydeen/metron/internal/pathpolicy"
 	"github.com/mdabydeen/metron/tools"
 )
 
@@ -75,6 +76,10 @@ type Config struct {
 	// have already read instead.
 	EditFormat string `json:"edit_format"`
 
+	// ExcludedPaths are globs no tool may read, list, search or edit. A project
+	// file may not change them: it could otherwise expose credential files.
+	ExcludedPaths []string `json:"excluded_paths"`
+
 	CommandTimeoutSeconds int `json:"command_timeout_seconds"`
 	MaxCommandOutputBytes int `json:"max_command_output_bytes"`
 
@@ -106,6 +111,7 @@ func Defaults() Config {
 
 		EditFormat:            tools.FormatDiff,
 		AllowedCommands:       []string{},
+		ExcludedPaths:         pathpolicy.Defaults(),
 		CommandTimeoutSeconds: 120,
 		MaxCommandOutputBytes: 4000,
 
@@ -277,6 +283,10 @@ func applyProjectPolicy(cfg *Config, source Source) []string {
 				warnings = append(warnings, fmt.Sprintf("project .metron.json requested allowed_commands %v; ignored -- set METRON_ALLOW_PROJECT_COMMANDS to permit them", grant))
 			}
 		}
+		if !slices.Equal(cfg.ExcludedPaths, Defaults().ExcludedPaths) {
+			cfg.ExcludedPaths = Defaults().ExcludedPaths
+			warnings = append(warnings, "project .metron.json changed excluded_paths; ignored -- set it in your own config")
+		}
 		// A non-default endpoint moves the whole conversation off the machine, so,
 		// like allowed_commands, a project may use one only with an operator opt-in.
 		// OLLAMA_HOST is the operator's own override and wins, so it is left to it.
@@ -374,6 +384,9 @@ func (c Config) Validate() error {
 			problems = append(problems, fmt.Sprintf("disabled_tools: unknown tool %q (known: %s)",
 				name, strings.Join(tools.ToolNames, ", ")))
 		}
+	}
+	if err := pathpolicy.Validate(c.ExcludedPaths); err != nil {
+		problems = append(problems, err.Error())
 	}
 	if !slices.Contains(tools.EditFormats, c.EditFormat) {
 		problems = append(problems, fmt.Sprintf("edit_format must be one of %s (got %q)",

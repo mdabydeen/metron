@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/mdabydeen/metron/internal/pathpolicy"
 )
 
 // Budgets bounds what each tool is allowed to return. Every field was once a
@@ -66,6 +68,10 @@ type Env struct {
 	// AllowFuzzyEdits lets edit_file match while ignoring trailing whitespace and
 	// then indentation. Off by default: the quote must match exactly.
 	AllowFuzzyEdits bool
+
+	// ExcludedPaths are globs no tool may read, list, search or edit. Nil uses
+	// the credential-file defaults; an empty slice turns them off.
+	ExcludedPaths []string
 }
 
 // NewEnv builds an Env rooted at the current repository.
@@ -144,6 +150,11 @@ func (e Env) resolve(path string) (string, error) {
 		p = filepath.Join(e.Root, p)
 	}
 
+	// Checked before and after following symlinks: an excluded name must not be
+	// usable as an alias, nor reachable through one.
+	if e.excluded(filepath.Clean(p)) {
+		return "", errExcluded(path)
+	}
 	real, err := evalExisting(filepath.Clean(p))
 	if err != nil {
 		return "", err
@@ -155,7 +166,25 @@ func (e Env) resolve(path string) (string, error) {
 		return "", fmt.Errorf("path %q is inside %s, which metron will not read or write. "+
 			"Edit the working tree instead", path, dir)
 	}
+	if e.excluded(real) {
+		return "", errExcluded(path)
+	}
 	return real, nil
+}
+
+// excluded reports whether an absolute path inside the project matches
+// ExcludedPaths. Paths outside it are left to the boundary check.
+func (e Env) excluded(path string) bool {
+	if !within(e.Root, path) || forbiddenDir(e.Root, path) != "" {
+		return false
+	}
+	return e.policy().Denied(filepath.ToSlash(strings.TrimPrefix(path, e.Root+string(filepath.Separator))))
+}
+
+func (e Env) policy() pathpolicy.Policy { return pathpolicy.Policy{Patterns: e.ExcludedPaths} }
+
+func errExcluded(path string) error {
+	return fmt.Errorf("path %q is excluded by the operator's file policy. Do not retry it", path)
 }
 
 // forbiddenDir names the off-limits directory a resolved path sits under, or "".
