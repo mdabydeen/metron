@@ -35,6 +35,7 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 - `verification_commands` runs your checks after a request that edited files. A failure goes back
   to the model for `max_repair_attempts` tries, 1 by default. A project file cannot set it without
   the `METRON_ALLOW_PROJECT_COMMANDS` opt-in.
+- `--json` and `--events` make `-p` print its result, tool calls, checks and changed files as JSON.
 - `/undo` reverses the edits from the last request that made any. It never overwrites a file that
   changed since.
 - Conversations can be saved and continued: `save_sessions`, `/save`, `/sessions`, `--resume ID`
@@ -64,6 +65,8 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 
 - Extreme line numbers could overflow the `view_slice` limit and return a whole file.
 - `run_command` could hang past its timeout if a background process kept the output open.
+- `metron -p ... --yes` printed tool progress on stdout, mixed with the answer. It now goes to
+  stderr.
 - `apply_patch` drops the symbol index, so `find_symbol` no longer reports old line numbers after
   a patch.
 - `apply_patch` accepts a patch without a final newline.

@@ -102,6 +102,28 @@ func (e Env) recordEdit(paths []string) func() {
 	}
 }
 
+// ChangedFiles names the files the current task has changed with the edit tools.
+func (e Env) ChangedFiles() []string {
+	if e.Undo == nil || !e.Undo.Changed() {
+		return []string{}
+	}
+	_, names := e.taskFiles(e.Undo.tasks[len(e.Undo.tasks)-1])
+	return names
+}
+
+// taskFiles lists a task's files in order, as full paths and as the names an
+// operator knows them by.
+func (e Env) taskFiles(task map[string]fileChange) (paths, names []string) {
+	for path := range task {
+		paths = append(paths, path)
+	}
+	slices.Sort(paths)
+	for _, path := range paths {
+		names = append(names, filepath.ToSlash(strings.TrimPrefix(path, e.Root+string(filepath.Separator))))
+	}
+	return paths, names
+}
+
 // UndoLast restores the files the most recent task changed, and returns their
 // names. It restores all of them or none: a file that changed since is a
 // conflict, so an operator's own edits are never overwritten.
@@ -114,15 +136,8 @@ func (e Env) UndoLast() ([]string, error) {
 		return nil, nil
 	}
 	task := e.Undo.tasks[len(e.Undo.tasks)-1]
-	paths := make([]string, 0, len(task))
-	for path := range task {
-		paths = append(paths, path)
-	}
-	slices.Sort(paths)
-
-	names := make([]string, len(paths))
+	paths, names := e.taskFiles(task)
 	for i, path := range paths {
-		names[i] = filepath.ToSlash(strings.TrimPrefix(path, e.Root+string(filepath.Separator)))
 		if lost := task[path].lost; lost != "" {
 			return nil, fmt.Errorf("nothing was undone: %s cannot be restored: %s", names[i], lost)
 		}

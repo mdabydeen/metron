@@ -69,6 +69,8 @@ func main() {
 type flags struct {
 	prompt      string
 	yes         bool
+	json        bool
+	events      bool
 	doctor      bool
 	resume      string
 	resumeLast  bool
@@ -83,6 +85,8 @@ func parseFlags(args []string, errOut io.Writer) (f flags, code int, ok bool) {
 	fs.StringVar(&f.prompt, "p", "", "run one request non-interactively and exit")
 	fs.StringVar(&f.prompt, "prompt", "", "run one request non-interactively and exit")
 	fs.BoolVar(&f.yes, "yes", false, "apply patches without asking (required by -p to edit files)")
+	fs.BoolVar(&f.json, "json", false, "with -p, print one JSON object instead of the answer")
+	fs.BoolVar(&f.events, "events", false, "with -p, print a JSON line for each tool call and for the result")
 	fs.BoolVar(&f.doctor, "doctor", false, "check configuration, dependencies, endpoint and model, then exit")
 	fs.StringVar(&f.resume, "resume", "", "continue the saved session with this id")
 	fs.BoolVar(&f.resumeLast, "resume-last", false, "continue the most recent saved session")
@@ -95,6 +99,10 @@ func parseFlags(args []string, errOut io.Writer) (f flags, code int, ok bool) {
 		if errors.Is(err, flag.ErrHelp) {
 			return f, 0, false
 		}
+		return f, 2, false
+	}
+	if (f.json || f.events) && f.prompt == "" {
+		fmt.Fprintln(errOut, "--json and --events need -p")
 		return f, 2, false
 	}
 	return f, 0, true
@@ -193,6 +201,9 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 		MaxRepairAttempts:    cfg.MaxRepairAttempts,
 		Progress:             out,
 	}
+	if f.prompt != "" {
+		opts.Progress = errOut
+	}
 	// The approval decision is ordered so the one-shot contract is absolute:
 	// without --yes and nobody at the keyboard, patches are refused no matter what
 	// the config says. --yes is the only override, and a config may auto-approve
@@ -203,11 +214,13 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 	case f.prompt != "":
 		// One-shot without --yes: fail closed rather than block or edit unattended.
 		opts.Approve = func(string, string) bool { return false }
-		opts.Progress = errOut
 	case cfg.AutoApprovePatches:
 		// Interactive, config opted in: apply without prompting.
 	default:
 		opts.Approve = func(kind, preview string) bool { return approve(out, scanner, kind, preview) }
+	}
+	if f.events {
+		opts.OnTool = func(run agent.ToolRun) { emit(out, "tool", run) }
 	}
 	bot := newRecorder(agent.New(client, opts), env.Root, cfg, errOut)
 	// One-shot mode keeps stdout for the answer alone.
@@ -220,6 +233,9 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 		return 1
 	}
 
+	if f.json || f.events {
+		return oneShotJSON(context.Background(), out, errOut, env, bot, f)
+	}
 	if f.prompt != "" {
 		return oneShot(context.Background(), out, errOut, env, bot, f.prompt)
 	}
