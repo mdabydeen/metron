@@ -24,6 +24,11 @@ type Options struct {
 	// that only cares about the loop can leave it alone.
 	Env tools.Env
 
+	// RepoMapTokens budgets a structural summary of the project, added to the
+	// start of the conversation. Zero disables it. It is paid for on every
+	// request.
+	RepoMapTokens int
+
 	// DisabledTools are tools the operator has switched off. They are not
 	// advertised and cannot be called, which also removes their schemas from
 	// every request.
@@ -73,6 +78,10 @@ type Agent struct {
 	advertised  []string
 	schemas     []llm.Tool
 	unavailable map[string]string
+
+	// seedCount is how many opening messages are structural rather than
+	// conversational: the system prompt, and the repo map if there is one.
+	seedCount int
 }
 
 // promptOpening and promptClosing bracket the per-tool directives. The contract
@@ -125,14 +134,15 @@ func New(client Chatter, opts Options) *Agent {
 	for _, name := range advertised {
 		schemas = append(schemas, describeTool(name, opts.Env))
 	}
-	return &Agent{
+	a := &Agent{
 		client:      client,
 		opts:        opts,
 		advertised:  advertised,
 		schemas:     schemas,
 		unavailable: unavailable,
-		messages:    []llm.Message{{Role: "system", Content: systemPrompt(advertised)}},
 	}
+	a.Reset()
+	return a
 }
 
 // describeTool returns a tool's schema, specialised to this project where the
@@ -189,7 +199,8 @@ func (a *Agent) AdvertisedTools() (names []string, schemaBytes int) {
 // History is otherwise unbounded, so this is how an operator reclaims the
 // context window without restarting the process.
 func (a *Agent) Reset() {
-	a.messages = []llm.Message{{Role: "system", Content: systemPrompt(a.advertised)}}
+	a.messages = a.seed()
+	a.seedCount = len(a.messages)
 }
 
 var toolDefs = map[string]llm.Tool{
@@ -493,7 +504,8 @@ func (a *Agent) trimHistory() {
 	if budget <= 0 || len(a.messages) == 0 {
 		return
 	}
-	body := a.messages[1:]
+	keep := a.seedLen()
+	body := a.messages[keep:]
 	if len(body) <= budget {
 		return
 	}
@@ -501,7 +513,7 @@ func (a *Agent) trimHistory() {
 	for len(body) > 0 && body[0].Role == "tool" {
 		body = body[1:]
 	}
-	a.messages = append(a.messages[:1:1], body...)
+	a.messages = append(a.messages[:keep:keep], body...)
 }
 
 // LastUsage reports what the most recent Step cost: tokens across every model

@@ -50,6 +50,10 @@ type Config struct {
 	CompactThreshold   int `json:"compact_threshold_bytes"`
 	MaxHistoryMessages int `json:"max_history_messages"`
 
+	// RepoMapTokens budgets a project summary sent with every request. Zero
+	// turns it off.
+	RepoMapTokens int `json:"repo_map_tokens"`
+
 	// Tool budgets
 	// MaxToolOutputBytes caps what any single tool result adds to the context.
 	MaxToolOutputBytes int `json:"max_tool_output_bytes"`
@@ -372,6 +376,9 @@ func (c Config) Validate() error {
 		if check.val <= 0 {
 			problems = append(problems, fmt.Sprintf("%s must be > 0 (got %d)", check.name, check.val))
 		}
+	}
+	if c.RepoMapTokens < 0 {
+		problems = append(problems, fmt.Sprintf("repo_map_tokens must be >= 0 (got %d)", c.RepoMapTokens))
 	}
 	if _, err := ThinkSetting(c.Think); err != nil {
 		problems = append(problems, err.Error())

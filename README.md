@@ -216,6 +216,7 @@ written to disk.
 | `/config` | print the effective settings and which file they came from |
 | `/reset` | clear the conversation history, keeping the system prompt |
 | `/history` | show how many messages and bytes the session is carrying |
+| `/map` | rebuild the repo map, keeping the conversation |
 | `/tags` | rebuild the ctags index — do this after a big refactor |
 | `/exit` | quit (also `exit`, `quit`, `/quit`, or Ctrl-D) |
 
@@ -277,7 +278,8 @@ cp metron.example.json .metron.json
 | `think` | `""` | reasoning on models that support it: `off`, `on`, or a level (`low`, `medium`, `high`, `xhigh`); `""` leaves the model's default |
 | `max_turns` | `10` | model round-trips allowed in one user turn |
 | `compact_threshold_bytes` | `400` | tool output above this size is purged after the turn |
-| `max_history_messages` | `60` | messages kept after a turn, excluding the system prompt |
+| `max_history_messages` | `60` | messages kept after a turn, excluding the system prompt and repo map |
+| `repo_map_tokens` | `0` | approximate tokens for a project map sent with every request; `0` turns it off |
 | `max_tool_output_bytes` | `8000` | most any one tool result may add to the context; the middle is cut first |
 | `max_slice_lines` | `120` | widest span `view_slice` will read |
 | `max_line_chars` | `500` | longest single line `view_slice` will emit |
@@ -519,6 +521,7 @@ time-of-check-to-time-of-use risk, as described in [SECURITY.md](SECURITY.md).
 ```
 cmd/metron/main.go   REPL and commands. No conversation state lives here.
 internal/config      Settings: defaults, JSON file, environment, validation.
+internal/repomap     The ranked project map behind repo_map_tokens.
 llm                  Provider-neutral types shared by the agent and the client.
 ollama               HTTP client for Ollama's /api/chat.
 agent                The agent loop, the system prompt, tool schemas, compaction.

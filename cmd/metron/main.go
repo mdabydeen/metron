@@ -25,6 +25,7 @@ const helpText = `Commands:
   /config  show the active settings and where they came from
   /reset   clear the conversation history (keeps the system prompt)
   /history show how much conversation is being carried
+  /map     rebuild the repo map, keeping the conversation
   /tags    rebuild the ctags symbol index for the current directory
   /exit    quit (also: exit, quit, Ctrl-D)
 
@@ -41,6 +42,7 @@ type stepper interface {
 	HistorySize() (messages, bytes int)
 	LastUsage() (llm.Usage, int)
 	AdvertisedTools() (names []string, schemaBytes int)
+	RefreshMap() string
 }
 
 // exit is indirected so tests can exercise main without killing the process.
@@ -168,6 +170,7 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 		MaxTurns:           cfg.MaxTurns,
 		CompactThreshold:   cfg.CompactThreshold,
 		MaxHistoryMessages: cfg.MaxHistoryMessages,
+		RepoMapTokens:      cfg.RepoMapTokens,
 		Env:                env,
 		DisabledTools:      cfg.DisabledTools,
 		Progress:           out,
@@ -451,6 +454,8 @@ func command(out io.Writer, input string, cfg config.Config, cfgPath string, env
 		msgs, bytes := bot.HistorySize()
 		fmt.Fprintf(out, "history: %d messages, ~%d bytes (budget: %d messages; /reset clears it)\n",
 			msgs, bytes, cfg.MaxHistoryMessages)
+	case "/map":
+		fmt.Fprintln(out, bot.RefreshMap())
 	case "/tags":
 		if err := env.RebuildTags(); err != nil {
 			fmt.Fprintf(out, "\033[31mError: %v\033[0m\n", err)

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mdabydeen/metron/internal/pathpolicy"
+	"github.com/mdabydeen/metron/internal/repomap"
 )
 
 // Budgets bounds what each tool is allowed to return. Every field was once a
@@ -186,6 +187,12 @@ func (e Env) excluded(path string) bool {
 }
 
 func (e Env) policy() pathpolicy.Policy { return pathpolicy.Policy{Patterns: e.ExcludedPaths} }
+
+// RepoMap summarises the project in about maxTokens tokens, leaving out excluded
+// files. It is empty when there is nothing to show.
+func (e Env) RepoMap(maxTokens int) string {
+	return repomap.Build(e.Root, maxTokens, e.policy())
+}
 
 func errExcluded(path string) error {
 	return fmt.Errorf("path %q is excluded by the operator's file policy. Do not retry it", path)
