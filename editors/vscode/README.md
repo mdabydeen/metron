@@ -13,7 +13,7 @@ up to 20 problems VS Code shows for it are sent to the model with your request.
 
 ## Install
 
-You need `metron` later than v0.3.0 on your `PATH`, or its location in the `metron.executable`
+You need `metron` v0.4.0 or later on your `PATH`, or its location in the `metron.executable`
 setting. The extension is not in the Marketplace, so build it from this folder:
 
 ```bash

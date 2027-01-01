@@ -8,6 +8,8 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 
 ## [Unreleased]
 
+## [0.4.0] — 2027-01-01
+
 ### Security
 
 - `view_slice` and both edit tools refuse paths inside `.git` and `.metron`. Git runs commands
@@ -21,6 +23,17 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 - **Breaking:** `--yes` and `auto_approve_patches` no longer let commands run without asking. They
   were documented as covering patches only. Use `--yes-commands` or `auto_approve_commands` for
   commands; a project file cannot set the latter.
+- A request that would not fit `num_ctx` now drops old context first, and stops with an error if
+  it still does not fit. Before, the server could cut the prompt without saying so.
+- The model is told when earlier messages were dropped, and which file slices were redacted.
+- `max_tool_output_bytes` (default 8000) caps every tool result, and `search_text` clips long
+  lines. A 120-line slice of wide lines can now be cut in the middle.
+- `view_slice` results start with the file and range, and say so when the range is past the end
+  of the file. Ranges must start at line 1 or later.
+- `run_command` refuses a command containing a newline.
+- The `agent`, `tools` and `ollama` packages moved out of `internal/` and can be imported.
+  The types they share moved from `ollama` to a new `llm` package. The API is not stable
+  before v1.0.0.
 
 ### Added
 
@@ -80,20 +93,6 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
   choose the provider without your opt-in, and can never name a key.
 - `max_prompt_tokens` limits the prompt tokens one turn may spend, and `/budget` shows or
   changes it. Off by default.
-
-### Changed
-
-- A request that would not fit `num_ctx` now drops old context first, and stops with an error if
-  it still does not fit. Before, the server could cut the prompt without saying so.
-- The model is told when earlier messages were dropped, and which file slices were redacted.
-- `max_tool_output_bytes` (default 8000) caps every tool result, and `search_text` clips long
-  lines. A 120-line slice of wide lines can now be cut in the middle.
-- `view_slice` results start with the file and range, and say so when the range is past the end
-  of the file. Ranges must start at line 1 or later.
-- `run_command` refuses a command containing a newline.
-- The `agent`, `tools` and `ollama` packages moved out of `internal/` and can be imported.
-  The types they share moved from `ollama` to a new `llm` package. The API is not stable
-  before v1.0.0.
 
 ### Fixed
 
@@ -247,7 +246,8 @@ First tagged release. Everything below was developed before the changelog existe
 - Streaming replies, with an idle watchdog that bounds silence rather than total generation
   time, and Ctrl-C cancellation of a turn in progress.
 
-[Unreleased]: https://github.com/mdabydeen/metron/compare/v0.3.0...main
+[Unreleased]: https://github.com/mdabydeen/metron/compare/v0.4.0...main
+[0.4.0]: https://github.com/mdabydeen/metron/releases/tag/v0.4.0
 [0.3.0]: https://github.com/mdabydeen/metron/releases/tag/v0.3.0
 [0.2.0]: https://github.com/mdabydeen/metron/releases/tag/v0.2.0
 [0.1.0]: https://github.com/mdabydeen/metron/releases/tag/v0.1.0
