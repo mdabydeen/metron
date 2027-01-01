@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mdabydeen/metron/agent"
 	"github.com/mdabydeen/metron/internal/config"
 	"github.com/mdabydeen/metron/internal/session"
 	"github.com/mdabydeen/metron/llm"
@@ -18,6 +19,7 @@ type conversation interface {
 	stepper
 	Messages() []llm.Message
 	Restore(messages []llm.Message)
+	Report() agent.Report
 }
 
 // recorder is the agent with saving added. It saves after every turn rather than

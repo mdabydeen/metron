@@ -191,12 +191,21 @@ metron -p "which files define Greet?" 2>/dev/null
 
 There is nobody to answer the approval prompt in this mode, so `apply_patch` fails closed:
 patches are refused unless you pass `--yes`; `auto_approve_patches` never bypasses this
-one-shot safeguard. `--version` prints the build stamp; `-h` lists the flags.
+one-shot safeguard.
+
+`--json` prints one object instead of the answer: `ok`, `answer`, `error`, `files_changed`,
+`tools`, `checks`, `repair_attempts`, `prompt_tokens` and `generated_tokens`. `files_changed`
+covers the edit tools, not files changed by `run_command`. `--events` prints a JSON line for each
+tool call as it finishes, `{"type":"tool","data":{...}}`, and ends with a `result` line holding
+that same object. A request that fails still prints a result, with exit status 1. A problem at
+startup, such as a bad config, is reported on stderr only.
+
+`--version` prints the build stamp; `-h` lists the flags.
 
 Type a request at the prompt. Each line is one turn: metron sends it to the model, runs
 whatever tools the model asks for (echoing `[executing: <tool>]` as it goes), and prints the
-final answer. Conversation history persists across turns within a session and is never
-written to disk.
+final answer. Conversation history persists across turns within a session, and is written to
+disk only if you [save it](#saving-sessions).
 
 ### Flags
 
@@ -204,6 +213,8 @@ written to disk.
 | --- | --- |
 | `-p`, `--prompt` | run one request non-interactively and exit |
 | `--yes` | apply patches without asking (required by `-p` to edit files) |
+| `--json` | with `-p`, print one JSON object instead of the answer |
+| `--events` | with `-p`, print a JSON line for each tool call and for the result |
 | `--resume ID` | continue a saved session |
 | `--resume-last` | continue the most recent saved session |
 | `--doctor` | check dependencies, Ollama connectivity and model tool support, then exit |

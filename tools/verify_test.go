@@ -28,3 +28,14 @@ func TestUndoLogKnowsWhetherTheTaskChangedFiles(t *testing.T) {
 		t.Error("Changed() = true in a new task")
 	}
 }
+
+func TestChangedFilesNamesTheTasksFiles(t *testing.T) {
+	env := undoEnv(t)
+	if got := env.ChangedFiles(); got == nil || len(got) != 0 {
+		t.Errorf("ChangedFiles() = %#v before any edit, want an empty list", got)
+	}
+	env.EditFile("target.txt", "alpha", "ALPHA")
+	if got := env.ChangedFiles(); len(got) != 1 || got[0] != "target.txt" {
+		t.Errorf("ChangedFiles() = %v, want target.txt", got)
+	}
+}

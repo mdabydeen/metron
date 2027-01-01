@@ -8,6 +8,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/mdabydeen/metron/llm"
 	"github.com/mdabydeen/metron/tools"
@@ -54,6 +55,9 @@ type Options struct {
 	// writer discards them, so the loop stays usable as a library.
 	Progress io.Writer
 
+	// OnTool, if set, is told about each tool call once it has finished.
+	OnTool func(ToolRun)
+
 	// Approve is consulted before any tool causes an effect: apply_patch
 	// touching the working tree, run_command executing anything. kind names
 	// what is being asked ("patch", "command") so the caller can render the
@@ -87,6 +91,7 @@ type Agent struct {
 	messages  []llm.Message
 	lastUsage llm.Usage
 	lastCalls int
+	report    Report
 
 	// advertised is the tool set sent with every request, fixed when the agent
 	// is built. Schemas are paid for on every model call, so a tool that cannot
@@ -353,7 +358,7 @@ func (a *Agent) Step(ctx context.Context, userPrompt string) (string, error) {
 	a.lastUsage, a.lastCalls, a.spentTokens = llm.Usage{}, 0, 0
 	// Deferred so a turn that fails does not leave its slices in the history.
 	defer a.compactContext()
-	repairs := 0
+	a.report = Report{Tools: []ToolRun{}, Checks: []Check{}}
 
 	// Execution loop
 	for turns := 0; turns < a.opts.MaxTurns; turns++ {
@@ -388,17 +393,23 @@ func (a *Agent) Step(ctx context.Context, userPrompt string) (string, error) {
 			if len(failed) == 0 {
 				return resp.Content, nil
 			}
-			if repairs >= a.opts.MaxRepairAttempts {
-				return resp.Content, checksFailed(failed, repairs)
+			if a.report.RepairAttempts >= a.opts.MaxRepairAttempts {
+				return resp.Content, checksFailed(failed, a.report.RepairAttempts)
 			}
-			repairs++
+			a.report.RepairAttempts++
 			a.messages = append(a.messages, a.repairRequest(failed))
 			continue
 		}
 
 		a.lastCalls += len(resp.ToolCalls)
 		for _, call := range resp.ToolCalls {
+			started := time.Now()
 			out := a.dispatch(ctx, call)
+			run := ToolRun{Name: call.Function.Name, Ms: time.Since(started).Milliseconds(), Output: out}
+			a.report.Tools = append(a.report.Tools, run)
+			if a.opts.OnTool != nil {
+				a.opts.OnTool(run)
+			}
 			a.messages = append(a.messages, llm.Message{
 				Role:       "tool",
 				ToolName:   call.Function.Name,

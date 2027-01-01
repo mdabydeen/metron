@@ -60,6 +60,7 @@ Single-binary CLI with three layers:
 
 - `Agent.Step` appends the user message, then loops up to 10 turns: call the model, append its reply, and if it returned `ToolCalls`, dispatch each one and append the result as a `role: "tool"` message before calling the model again. It returns as soon as a model reply has no tool calls.
 - `verify.go`: before `Step` returns an answer, `verify` runs `VerificationCommands` if the undo log says this task changed files. Failures are sent back as a user message up to `MaxRepairAttempts` times, then returned as an error *together with* the answer.
+- `report.go`: `Report` is what a `Step` did (tools, checks, changed files), recorded by the loop and never taken from the model's text. `cmd/metron/jsonout.go` prints it for `--json` and `--events`; adding a field there is fine, renaming one breaks scripts.
 - `dispatch` maps a `ToolCall.Function.Name` to the corresponding `tools` function; unknown tool names and tool errors are returned as strings back into message history rather than as Go errors, so the model sees and can react to failures.
 - `Agent.Options` carries `MaxTurns`, `CompactThreshold` and the three tool budgets; `Agent.Reset` clears history back to the system prompt (backs `/reset`).
 - `compactContext` (`agent/context.go`) runs when a `Step` ends, including on error: any `tool`-role message over `CompactThreshold` whose content contains `" | "` (the `ViewSlice` line-number delimiter) is replaced with a line naming the slice. `search_text` and `find_symbol` output is not affected.
