@@ -268,7 +268,9 @@ cp metron.example.json .metron.json
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `endpoint` | `http://localhost:11434/api/chat` | Ollama chat endpoint, path included |
+| `provider` | `ollama` | API the endpoint speaks: `ollama`, or `openai` for any OpenAI-compatible server |
+| `endpoint` | `http://localhost:11434/api/chat` | chat endpoint, path included |
+| `api_key_env` | `""` | name of the environment variable holding the API key; never the key itself |
 | `model` | `qwen2.5-coder:32b` | model name to request |
 | `timeout_seconds` | `180` | seconds of *silence* before a model call is abandoned |
 | `stream` | `true` | print the reply as it is generated |
@@ -346,7 +348,7 @@ Two variables override the file, for one-off runs:
 | `METRON_CONFIG` | which config file is read |
 | `METRON_CONFIG_DIR` | base directory containing `.metron/config.json` |
 | `METRON_ALLOW_PROJECT_COMMANDS` | when `1`/`true`/`yes`, let a project `.metron.json` grant `allowed_commands` |
-| `METRON_ALLOW_PROJECT_ENDPOINT` | when `1`/`true`/`yes`, let a project `.metron.json` choose the ollama `endpoint` |
+| `METRON_ALLOW_PROJECT_ENDPOINT` | when `1`/`true`/`yes`, let a project `.metron.json` choose the `provider` and `endpoint` |
 
 ```bash
 OLLAMA_MODEL=gemma4:12b-mlx metron
@@ -355,12 +357,30 @@ OLLAMA_MODEL=gemma4:12b-mlx metron
 `/config` inside the REPL prints the result of all of this, so you never have to guess which
 layer won.
 
+### Using an OpenAI-compatible server
+
+llama.cpp, LM Studio, vLLM and similar servers work with `"provider": "openai"` and an endpoint
+ending in `/chat/completions`:
+
+```json
+{
+  "provider": "openai",
+  "endpoint": "http://localhost:1234/v1/chat/completions",
+  "model": "your-model"
+}
+```
+
+If the server needs a key, put it in an environment variable and name that variable in
+`api_key_env`. `num_ctx` is not sent to these servers, so set it to the context size the model was
+loaded with. `think`, `OLLAMA_HOST` and `OLLAMA_MODEL` apply only to Ollama. `--doctor` checks that
+the model is available, but this API does not say whether it can call tools.
+
 ### Trusting a project's config
 
 The per-project `<repository-root>/.metron.json` is untrusted: a repository can ship one,
 and so it could be used to turn metron loose. It may tune budgets and the model, but it
 **cannot** enable `auto_approve_patches`, grant `allowed_commands`, or move the model off
-the machine via `endpoint`. A project file that asks for any of these is ignored with a
+the machine via `provider` or `endpoint`, or name an `api_key_env`. A project file that asks for any of these is ignored with a
 warning on stderr at startup and under `--doctor`. To let a specific project's
 `allowed_commands` (or a non-local `endpoint`) through for a run, set
 `METRON_ALLOW_PROJECT_COMMANDS` and/or `METRON_ALLOW_PROJECT_ENDPOINT`:
@@ -526,6 +546,7 @@ internal/config      Settings: defaults, JSON file, environment, validation.
 internal/repomap     The ranked project map behind repo_map_tokens.
 llm                  Provider-neutral types shared by the agent and the client.
 ollama               HTTP client for Ollama's /api/chat.
+openai               HTTP client for OpenAI-compatible chat completions.
 agent                The agent loop, the system prompt, tool schemas, compaction.
 tools                The six tools, the project confinement, the dependency check.
 ```
