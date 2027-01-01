@@ -94,6 +94,12 @@ func (e Env) RunCommand(ctx context.Context, command string) string {
 	}
 }
 
+// CommandPassed reports whether RunCommand's output says the command ran and
+// exited with status 0.
+func CommandPassed(command, output string) bool {
+	return strings.HasPrefix(output, "$ "+command+"\nexit status 0\n")
+}
+
 // Allows reports whether an argv begins with one of the permitted prefixes.
 // Matching whole tokens is what makes the check hard to talk around: "go test"
 // admits `go test ./...` but not `go tool ...`, and never `gotcha`, because the

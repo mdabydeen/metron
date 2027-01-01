@@ -300,6 +300,8 @@ cp metron.example.json .metron.json
 | `edit_format` | `"diff"` | how edits are expressed: `diff` (`apply_patch`) or `search_replace` (`edit_file`) |
 | `excluded_paths` | credential files | globs no tool may read, list, search or edit; see below |
 | `allowed_commands` | `[]` | argv prefixes `run_command` may execute; empty withdraws the tool |
+| `verification_commands` | `[]` | commands metron runs after a request that changed files; see below |
+| `max_repair_attempts` | `1` | times a failed check goes back to the model; `0` only reports it |
 | `command_timeout_seconds` | `120` | wall clock one `run_command` gets |
 | `max_command_output_bytes` | `4000` | combined output `run_command` returns |
 
@@ -352,7 +354,7 @@ Two variables override the file, for one-off runs:
 | `OLLAMA_MODEL` | `model` |
 | `METRON_CONFIG` | which config file is read |
 | `METRON_CONFIG_DIR` | base directory containing `.metron/config.json` |
-| `METRON_ALLOW_PROJECT_COMMANDS` | when `1`/`true`/`yes`, let a project `.metron.json` grant `allowed_commands` |
+| `METRON_ALLOW_PROJECT_COMMANDS` | when `1`/`true`/`yes`, let a project `.metron.json` grant `allowed_commands` and set `verification_commands` |
 | `METRON_ALLOW_PROJECT_ENDPOINT` | when `1`/`true`/`yes`, let a project `.metron.json` choose the `provider` and `endpoint` |
 
 ```bash
@@ -380,6 +382,20 @@ If the server needs a key, put it in an environment variable and name that varia
 loaded with. `think`, `OLLAMA_HOST` and `OLLAMA_MODEL` apply only to Ollama. `--doctor` checks that
 the model is available, but this API does not say whether it can call tools.
 
+### Checking edits
+
+With `verification_commands`, metron runs your checks itself after a request that edited files,
+instead of relying on the model to do it:
+
+```json
+{ "allowed_commands": ["go test", "go vet"], "verification_commands": ["go vet ./...", "go test ./..."] }
+```
+
+If a check fails, its output goes back to the model for one repair attempt (`max_repair_attempts`).
+If it still fails, the request ends with an error, and `metron -p` exits with status 1. The edits
+stay in place; `/undo` reverses them. Each check must be covered by `allowed_commands` and asks for
+approval like any other command. A check you decline is skipped.
+
 ### Undoing edits
 
 `/undo` puts back every file the last request's edits changed, including your own uncommitted work
@@ -405,7 +421,7 @@ kept. Older sessions are deleted after each save.
 
 The per-project `<repository-root>/.metron.json` is untrusted: a repository can ship one,
 and so it could be used to turn metron loose. It may tune budgets and the model, but it
-**cannot** enable `auto_approve_patches`, grant `allowed_commands`, or move the model off
+**cannot** enable `auto_approve_patches`, grant `allowed_commands`, set `verification_commands`, or move the model off
 the machine via `provider` or `endpoint`, name an `api_key_env`, or turn on `save_sessions`. A project file that asks for any of these is ignored with a
 warning on stderr at startup and under `--doctor`. To let a specific project's
 `allowed_commands` (or a non-local `endpoint`) through for a run, set

@@ -189,6 +189,8 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 		MaxPromptTokens:      cfg.MaxPromptTokens,
 		Env:                  env,
 		DisabledTools:        cfg.DisabledTools,
+		VerificationCommands: cfg.VerificationCommands,
+		MaxRepairAttempts:    cfg.MaxRepairAttempts,
 		Progress:             out,
 	}
 	// The approval decision is ordered so the one-shot contract is absolute:
@@ -234,6 +236,10 @@ func oneShot(ctx context.Context, out, errOut io.Writer, env tools.Env, bot step
 	}
 	resp, err := step(ctx, bot, prompt)
 	if err != nil {
+		// A failed check still comes with an answer.
+		if resp != "" {
+			fmt.Fprintln(out, resp)
+		}
 		fmt.Fprintf(errOut, "error: %v\n", err)
 		return 1
 	}
@@ -321,6 +327,9 @@ func run(ctx context.Context, scanner *bufio.Scanner, out io.Writer, cfg config.
 			continue
 		}
 		if err != nil {
+			if resp != "" && !streamed {
+				fmt.Fprintf(out, "\n\033[1m%s\033[0m\n", resp)
+			}
 			fmt.Fprintf(out, "\033[31mError: %v\033[0m\n", err)
 			continue
 		}

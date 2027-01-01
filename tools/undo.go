@@ -42,6 +42,11 @@ func (l *UndoLog) dropEmpty() {
 	}
 }
 
+// Changed reports whether the current task has changed any file.
+func (l *UndoLog) Changed() bool {
+	return len(l.tasks) > 0 && len(l.tasks[len(l.tasks)-1]) > 0
+}
+
 func (l *UndoLog) bytes() int {
 	total := 0
 	for _, task := range l.tasks {

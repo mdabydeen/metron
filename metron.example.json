@@ -32,6 +32,8 @@
   "excluded_paths": [".env", ".env.*", "*.pem", "*.key", "credentials.json", ".ssh/**", ".aws/**"],
 
   "allowed_commands": [],
+  "verification_commands": [],
+  "max_repair_attempts": 1,
   "command_timeout_seconds": 120,
   "max_command_output_bytes": 4000,
 
