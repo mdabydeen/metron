@@ -57,6 +57,10 @@ type Config struct {
 	CompactThreshold   int `json:"compact_threshold_bytes"`
 	MaxHistoryMessages int `json:"max_history_messages"`
 
+	// MaxRepeatedCalls ends a request once the same tool call has returned the
+	// same result this many times. Zero turns it off.
+	MaxRepeatedCalls int `json:"max_repeated_calls"`
+
 	// MaxPromptTokens caps the prompt tokens one turn may spend across all its
 	// model calls. Zero means no limit.
 	MaxPromptTokens int `json:"max_prompt_tokens"`
@@ -172,6 +176,7 @@ func Defaults() Config {
 		AllowedCommands:       []string{},
 		VerificationCommands:  []string{},
 		MaxRepairAttempts:     1,
+		MaxRepeatedCalls:      3,
 		ExcludedPaths:         pathpolicy.Defaults(),
 		CommandTimeoutSeconds: 120,
 		MaxCommandOutputBytes: 4000,
@@ -430,6 +435,9 @@ func (c Config) Validate() error {
 	}
 	// A blank entry would match every argv prefix of length zero -- that is, all
 	// of them -- turning a typo into "run anything".
+	if c.MaxRepeatedCalls < 0 || c.MaxRepeatedCalls == 1 {
+		problems = append(problems, fmt.Sprintf("max_repeated_calls must be 0 or at least 2 (got %d)", c.MaxRepeatedCalls))
+	}
 	if c.MaxRepairAttempts < 0 {
 		problems = append(problems, "max_repair_attempts must be >= 0")
 	}

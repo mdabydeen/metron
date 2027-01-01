@@ -55,6 +55,8 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
   checkout.
 - `--setup` asks for a server and model and saves them to your own config.
 - `profile` sets all the budgets at once: `tight`, `standard` or `roomy`.
+- A request stops once the model has made the same tool call and got the same result three times
+  (`max_repeated_calls`), instead of spending the rest of its turns on it.
 - `/undo` reverses the edits from the last request that made any. It never overwrites a file that
   changed since.
 - Conversations can be saved and continued: `save_sessions`, `/save`, `/sessions`, `--resume ID`
