@@ -71,6 +71,7 @@ func main() {
 // to make the same agent usable from a script.
 type flags struct {
 	prompt       string
+	setup        bool
 	yes          bool
 	yesCommands  bool
 	json         bool
@@ -97,6 +98,7 @@ func parseFlags(args []string, errOut io.Writer) (f flags, code int, ok bool) {
 	fs.BoolVar(&f.events, "events", false, "with -p, print a JSON line for each tool call and for the result")
 	fs.StringVar(&f.modelProfile, "model-profile", "", "use the named entry from model_profiles")
 	fs.StringVar(&f.worktree, "worktree", "", "work in a separate git worktree with this name, created if needed")
+	fs.BoolVar(&f.setup, "setup", false, "choose a server and model, and save them to your own config")
 	fs.BoolVar(&f.doctor, "doctor", false, "check configuration, dependencies, endpoint and model, then exit")
 	fs.BoolVar(&f.probeTools, "probe-tools", false, "with --doctor, also ask the model to make one test tool call")
 	fs.StringVar(&f.resume, "resume", "", "continue the saved session with this id")
@@ -132,6 +134,14 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 	}
 	if f.showVersion {
 		fmt.Fprintf(out, "metron %s\n", version)
+		return 0
+	}
+
+	if f.setup {
+		if err := setup(context.Background(), in, out); err != nil {
+			fmt.Fprintf(errOut, "setup: %v\n", err)
+			return 1
+		}
 		return 0
 	}
 

@@ -53,6 +53,7 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
   shows totals per model. Off by default, and a project file cannot turn it on.
 - `--worktree NAME` works in a separate git worktree on its own branch, so edits stay out of your
   checkout.
+- `--setup` asks for a server and model and saves them to your own config.
 - `/undo` reverses the edits from the last request that made any. It never overwrites a file that
   changed since.
 - Conversations can be saved and continued: `save_sessions`, `/save`, `/sessions`, `--resume ID`

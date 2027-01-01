@@ -202,16 +202,27 @@ func SearchFrom(projectRoot string) []string {
 		projectFile = filepath.Join(projectRoot, ProjectFile)
 	}
 	paths := []string{projectFile}
-	dir := os.Getenv("METRON_CONFIG_DIR")
-	if dir == "" {
-		if home, err := os.UserHomeDir(); err == nil {
-			dir = home
-		}
-	}
-	if dir != "" {
-		paths = append(paths, filepath.Join(dir, ".metron", "config.json"))
+	if path, err := UserFile(); err == nil {
+		paths = append(paths, path)
 	}
 	return paths
+}
+
+// UserFile is the operator's own config file: the one METRON_CONFIG names, or
+// else the one under METRON_CONFIG_DIR or the home directory.
+func UserFile() (string, error) {
+	if explicit := os.Getenv("METRON_CONFIG"); explicit != "" {
+		return explicit, nil
+	}
+	dir := os.Getenv("METRON_CONFIG_DIR")
+	if dir == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		dir = home
+	}
+	return filepath.Join(dir, ".metron", "config.json"), nil
 }
 
 // Source names where the effective configuration came from. It is the axis the

@@ -132,8 +132,10 @@ cp metron.example.json .metron.json
 metron --doctor
 ```
 
-The built-in model name is a placeholder. `--doctor` does not download a model or make
-an inference request; it reports the missing setup so you can choose the model and
+The built-in model name is a placeholder. `metron --setup` lists the models your server has and
+saves your choice to `~/.metron/config.json`, keeping any other settings in it. A project's own
+`.metron.json` is used instead of that file when there is one. `--doctor` does not download a
+model or make an inference request; it reports the missing setup so you can choose the model and
 project deliberately.
 
 The archive names use the pattern `metron_<version>_<os>_<arch>.tar.gz`; the release page
@@ -221,6 +223,7 @@ disk only if you [save it](#saving-sessions).
 | `--resume-last` | continue the most recent saved session |
 | `--model-profile NAME` | use a model from `model_profiles` |
 | `--worktree NAME` | work in a separate git worktree, created if needed |
+| `--setup` | choose a server and model, and save them to your own config |
 | `--doctor` | check dependencies, Ollama connectivity and model tool support, then exit |
 | `--probe-tools` | with `--doctor`, also ask the model to make one test tool call; nothing is executed |
 | `--version` | print the version and exit |
