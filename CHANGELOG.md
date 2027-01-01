@@ -62,6 +62,8 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 - Plan mode, with `/plan` or `--plan`: the model can read but not edit or run commands.
 - Your own slash commands, from `.metron/commands/NAME.md`.
 - `pre_tool_hook` names a program of yours that can block any tool call.
+- Windows builds, with Windows checks in CI. A command that times out there now takes its child
+  processes with it.
 - `/undo` reverses the edits from the last request that made any. It never overwrites a file that
   changed since.
 - Conversations can be saved and continued: `save_sessions`, `/save`, `/sessions`, `--resume ID`

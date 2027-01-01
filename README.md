@@ -89,8 +89,8 @@ The test suite needs none of these — see [Testing](#testing).
 ## Install
 
 To try a published binary, open the [latest release](https://github.com/mdabydeen/metron/releases/latest)
-and choose the archive for your platform: `darwin_arm64`, `darwin_amd64`, `linux_arm64`, or
-`linux_amd64`. Each archive includes the `metron` binary and its runtime documentation.
+and choose the archive for your platform: `darwin_arm64`, `darwin_amd64`, `linux_arm64`,
+`linux_amd64`, `windows_amd64` or `windows_arm64`. Each archive includes the `metron` binary and its runtime documentation.
 
 For a source-based install:
 
@@ -138,8 +138,17 @@ saves your choice to `~/.metron/config.json`, keeping any other settings in it. 
 model or make an inference request; it reports the missing setup so you can choose the model and
 project deliberately.
 
-The archive names use the pattern `metron_<version>_<os>_<arch>.tar.gz`; the release page
-contains the matching Darwin and Linux variants.
+The archive names use the pattern `metron_<version>_<os>_<arch>.tar.gz`, or `.zip` for Windows.
+
+**On Windows**, unzip the archive, put `metron.exe` in a folder on your `PATH`, and install
+ripgrep with `winget install BurntSushi.ripgrep.MSVC`. git must be on your `PATH` too. Two
+differences from macOS and Linux:
+
+- Saved sessions and your config are protected by your user folder's permissions, not by private
+  file modes, so keep projects with saved sessions out of shared folders.
+- `pre_tool_hook` must name an `.exe`, `.bat` or `.cmd` file; a shell script won't start.
+
+Windows builds come with releases after v0.3.0.
 
 Or build from a clone:
 

@@ -41,7 +41,7 @@ func checkWorktree(path, branch string) error {
 	if err != nil {
 		return err
 	}
-	if top != path {
+	if filepath.FromSlash(top) != path { // git prints slashes on Windows too
 		return fmt.Errorf("%s is not a git worktree; move it away or choose another name", path)
 	}
 	if on, err := gitOutput(path, "symbolic-ref", "--short", "HEAD"); err != nil || on != branch {

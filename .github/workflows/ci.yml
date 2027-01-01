@@ -50,8 +50,15 @@ jobs:
           go build -o metron.exe ./cmd/metron
           .\metron.exe --version
 
-      - name: Native tests
-        run: go test -count=1 -v -run '^TestWindows' ./tools
+      # Much of the suite stands in for programs with shell scripts, or checks
+      # Unix file modes, so only what applies to Windows runs here.
+      - name: Test paths, edits, undo, processes and worktrees
+        run: |
+          go test -count=1 -run '^TestWindows|LineEndings|^TestApplyPatchAppliesUnifiedDiff|^TestUndo' -skip '^TestUndoPutsEverythingBack' ./tools
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go test -count=1 -run 'Worktree|OneShot|InputJSON|JSON|^TestPlan|^TestEditor|^TestDiagnostics' ./cmd/metron
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go test -count=1 ./internal/pathpolicy ./llm ./ollama ./openai
 
       - name: Explore the whole suite
         if: always()
