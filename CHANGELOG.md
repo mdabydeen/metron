@@ -45,6 +45,8 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
   to the model for `max_repair_attempts` tries, 1 by default. A project file cannot set it without
   the `METRON_ALLOW_PROJECT_COMMANDS` opt-in.
 - `--json` and `--events` make `-p` print its result, tool calls, checks and changed files as JSON.
+- `--doctor --probe-tools` asks the model to make one test tool call. Some models advertise tool
+  support but write their calls as text, which `--doctor` alone cannot see.
 - `/undo` reverses the edits from the last request that made any. It never overwrites a file that
   changed since.
 - Conversations can be saved and continued: `save_sessions`, `/save`, `/sessions`, `--resume ID`
