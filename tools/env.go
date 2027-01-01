@@ -16,6 +16,8 @@ import (
 // magic number; none of them may be zero at runtime, since an unbounded tool
 // defeats the point of the whole program.
 type Budgets struct {
+	MaxToolOutputBytes int // bytes any one tool result may add to the context
+
 	MaxSliceLines    int // widest span view_slice will read
 	MaxLineChars     int // longest single line view_slice will emit
 	SearchMaxMatches int // total ripgrep matches
@@ -29,6 +31,8 @@ type Budgets struct {
 // DefaultBudgets matches metron's built-in configuration.
 func DefaultBudgets() Budgets {
 	return Budgets{
+		MaxToolOutputBytes: 8000,
+
 		MaxSliceLines:    120,
 		MaxLineChars:     500,
 		SearchMaxMatches: 10,

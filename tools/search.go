@@ -25,7 +25,7 @@ func (e Env) SearchText(pattern string) (string, error) {
 	args = append(args, e.policy().RGArgs()...)
 	cmd := exec.Command("rg", append(args, "--", pattern, ".")...)
 	cmd.Dir = e.Root
-	out, err := cmd.CombinedOutput()
+	out, err := capture(cmd)
 	if err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
@@ -58,6 +58,10 @@ func (e Env) SearchText(pattern string) (string, error) {
 		lines = lines[:e.Budgets.SearchMaxMatches]
 		lines = append(lines, fmt.Sprintf("[truncated to %d matches; narrow the pattern]",
 			e.Budgets.SearchMaxMatches))
+	}
+	// One minified line can be larger than the rest of the context.
+	for i, line := range lines {
+		lines[i] = clipLine(line, e.Budgets.MaxLineChars)
 	}
 	return strings.Join(lines, "\n"), nil
 }

@@ -31,12 +31,19 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 
 ### Changed
 
+- `max_tool_output_bytes` (default 8000) caps every tool result, and `search_text` clips long
+  lines. A 120-line slice of wide lines can now be cut in the middle.
+- `view_slice` results start with the file and range, and say so when the range is past the end
+  of the file. Ranges must start at line 1 or later.
+- `run_command` refuses a command containing a newline.
 - The `agent`, `tools` and `ollama` packages moved out of `internal/` and can be imported.
   The types they share moved from `ollama` to a new `llm` package. The API is not stable
   before v1.0.0.
 
 ### Fixed
 
+- Extreme line numbers could overflow the `view_slice` limit and return a whole file.
+- `run_command` could hang past its timeout if a background process kept the output open.
 - `find_symbol` reported every kind as `sym` with real Universal Ctags output.
 - The ctags index no longer follows symlinks out of the project.
 

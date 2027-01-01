@@ -278,6 +278,7 @@ cp metron.example.json .metron.json
 | `max_turns` | `10` | model round-trips allowed in one user turn |
 | `compact_threshold_bytes` | `400` | tool output above this size is purged after the turn |
 | `max_history_messages` | `60` | messages kept after a turn, excluding the system prompt |
+| `max_tool_output_bytes` | `8000` | most any one tool result may add to the context; the middle is cut first |
 | `max_slice_lines` | `120` | widest span `view_slice` will read |
 | `max_line_chars` | `500` | longest single line `view_slice` will emit |
 | `auto_approve_patches` | `false` | apply patches without showing the diff and asking |

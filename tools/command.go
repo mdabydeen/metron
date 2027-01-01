@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -33,6 +34,9 @@ const elisionMarker = "\n...[%d bytes elided]...\n"
 // timeout, a missing binary and a failed start are all things the model should
 // read and respond to, so the signature says so by having no error to return.
 func (e Env) RunCommand(ctx context.Context, command string) string {
+	if strings.ContainsAny(command, "\r\n") {
+		return "run_command refused: pass a single command line without newlines."
+	}
 	argv := strings.Fields(command)
 	if len(argv) == 0 {
 		return "No command given. Pass the command to run, for example 'go test ./...'."
@@ -56,14 +60,24 @@ func (e Env) RunCommand(ctx context.Context, command string) string {
 	// real work running after the timeout it was supposed to enforce.
 	setProcessGroup(cmd)
 	cmd.Cancel = func() error { return killProcessGroup(cmd) }
+	// The group kill does not reach a grandchild that called setsid, and such a
+	// process keeps the inherited output pipe open -- so CombinedOutput would
+	// block long past the deadline while the result claimed the command had
+	// been killed on time. WaitDelay makes Go close the pipes and return.
+	cmd.WaitDelay = commandWaitDelay
 
-	out, err := cmd.CombinedOutput()
+	out, err := capture(cmd)
+	// The command may have changed source files, so drop the symbol index.
+	_ = os.Remove(e.tagsFile())
 	body := clipOutput(string(out), e.Budgets.MaxCommandOutputBytes)
 
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return fmt.Sprintf("$ %s\ntimed out after %s and was killed.\n--- output so far ---\n%s",
-			command, timeout, body)
+		// "was killed" would overstate it: a process that left the group
+		// survives, and saying otherwise misleads both the model and the
+		// operator about what is still running.
+		return fmt.Sprintf("$ %s\ntimed out after %s; process-tree termination was requested.\n"+
+			"--- output so far ---\n%s", command, timeout, body)
 	case err != nil:
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
@@ -150,3 +164,7 @@ func forwardToBoundary(s string) string {
 // all", which would make every command report a timeout it never had a chance
 // to avoid. Configured values are validated separately and are always larger.
 const commandTimeoutFloor = time.Second
+
+// commandWaitDelay is how long to wait, after the deadline, for output pipes to
+// close on their own before forcing them shut.
+const commandWaitDelay = 2 * time.Second

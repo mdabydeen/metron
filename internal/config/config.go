@@ -51,6 +51,9 @@ type Config struct {
 	MaxHistoryMessages int `json:"max_history_messages"`
 
 	// Tool budgets
+	// MaxToolOutputBytes caps what any single tool result adds to the context.
+	MaxToolOutputBytes int `json:"max_tool_output_bytes"`
+
 	MaxSliceLines    int `json:"max_slice_lines"`
 	MaxLineChars     int `json:"max_line_chars"`
 	SearchMaxMatches int `json:"search_max_matches"`
@@ -102,6 +105,7 @@ func Defaults() Config {
 		MaxTurns:           10,
 		CompactThreshold:   400,
 		MaxHistoryMessages: 60,
+		MaxToolOutputBytes: 8000,
 		MaxSliceLines:      120,
 		MaxLineChars:       500,
 		SearchMaxMatches:   10,
@@ -356,6 +360,7 @@ func (c Config) Validate() error {
 		{"max_turns", c.MaxTurns},
 		{"compact_threshold_bytes", c.CompactThreshold},
 		{"max_history_messages", c.MaxHistoryMessages},
+		{"max_tool_output_bytes", c.MaxToolOutputBytes},
 		{"max_slice_lines", c.MaxSliceLines},
 		{"max_line_chars", c.MaxLineChars},
 		{"search_max_matches", c.SearchMaxMatches},

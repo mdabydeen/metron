@@ -27,7 +27,7 @@ func (e Env) ListFiles(pattern string) (string, error) {
 	args = append(args, e.policy().RGArgs()...)
 	cmd := exec.Command("rg", args...)
 	cmd.Dir = e.Root
-	out, err := cmd.CombinedOutput()
+	out, err := capture(cmd)
 	if err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {

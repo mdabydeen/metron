@@ -35,7 +35,7 @@ func (e Env) ApplyPatch(diff string) (string, error) {
 	checkCmd := exec.Command("git", "apply", "--check", "-")
 	checkCmd.Dir = e.Root
 	checkCmd.Stdin = strings.NewReader(diff)
-	if out, err := checkCmd.CombinedOutput(); err != nil {
+	if out, err := capture(checkCmd); err != nil {
 		// A missing git binary is an environment fault, not a bad patch.
 		if missing := missingBinary(err, "git", "apply_patch",
 			"report the change you would make instead"); missing != nil {
@@ -48,7 +48,7 @@ func (e Env) ApplyPatch(diff string) (string, error) {
 	applyCmd := exec.Command("git", "apply", "-")
 	applyCmd.Dir = e.Root
 	applyCmd.Stdin = strings.NewReader(diff)
-	if out, err := applyCmd.CombinedOutput(); err != nil {
+	if out, err := capture(applyCmd); err != nil {
 		return fmt.Sprintf("Patch application failed:\n%s", string(out)), nil
 	}
 

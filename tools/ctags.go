@@ -72,7 +72,7 @@ func (e Env) runCtags(fields string) ([]byte, error) {
 	args = append(args, "-f", e.tagsFile(), ".")
 	cmd := exec.Command("ctags", args...)
 	cmd.Dir = e.Root
-	return cmd.CombinedOutput()
+	return capture(cmd)
 }
 
 // FindSymbol reports where a symbol is defined, by exact name.

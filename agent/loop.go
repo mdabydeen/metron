@@ -349,7 +349,8 @@ func (a *Agent) Step(ctx context.Context, userPrompt string) (string, error) {
 var errTruncated = errors.New("model ran out of output tokens before answering: " +
 	"raise max_output_tokens, or lower or turn off think")
 
-func (a *Agent) dispatch(ctx context.Context, call llm.ToolCall) string {
+func (a *Agent) dispatch(ctx context.Context, call llm.ToolCall) (result string) {
+	defer func() { result = tools.BoundOutput(result, a.opts.Env.Budgets.MaxToolOutputBytes) }()
 	name := call.Function.Name
 	args := call.Function.Arguments
 

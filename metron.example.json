@@ -14,6 +14,7 @@
   "compact_threshold_bytes": 400,
   "max_history_messages": 60,
 
+  "max_tool_output_bytes": 8000,
   "max_slice_lines": 120,
   "max_line_chars": 500,
   "search_max_matches": 10,
