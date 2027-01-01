@@ -77,6 +77,9 @@ type Env struct {
 	// ExcludedPaths are globs no tool may read, list, search or edit. Nil uses
 	// the credential-file defaults; an empty slice turns them off.
 	ExcludedPaths []string
+
+	// Undo records edits so UndoLast can reverse them. Nil records nothing.
+	Undo *UndoLog
 }
 
 // NewEnv builds an Env rooted at the current repository.

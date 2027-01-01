@@ -86,9 +86,11 @@ func (e Env) writeFile(resolved, path, contents, preview string, created bool) s
 			return "Edit failed: target file is read-only"
 		}
 	}
+	done := e.recordEdit([]string{path})
 	if err := writeState(resolved, fileState{data: []byte(contents), mode: mode, exists: true}); err != nil {
 		return fmt.Sprintf("Edit failed: %v", err)
 	}
+	done()
 	// The symbol index describes the file as it was; drop it so it is rebuilt.
 	_ = os.Remove(e.tagsFile())
 	if created {

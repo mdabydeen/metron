@@ -218,6 +218,7 @@ written to disk.
 | `/config` | print the effective settings and which file they came from |
 | `/reset` | clear the conversation history, keeping the system prompt |
 | `/history` | show how many messages and bytes the session is carrying |
+| `/undo` | reverse the edits from the last request that made any |
 | `/budget` | show the per-turn token limit; `/budget 8000` sets it, `/budget off` removes it |
 | `/map` | rebuild the repo map, keeping the conversation |
 | `/save`, `/sessions` | save this conversation now; list saved sessions |
@@ -378,6 +379,13 @@ If the server needs a key, put it in an environment variable and name that varia
 `api_key_env`. `num_ctx` is not sent to these servers, so set it to the context size the model was
 loaded with. `think`, `OLLAMA_HOST` and `OLLAMA_MODEL` apply only to Ollama. `--doctor` checks that
 the model is available, but this API does not say whether it can call tools.
+
+### Undoing edits
+
+`/undo` puts back every file the last request's edits changed, including your own uncommitted work
+from before it. Repeat it to go further back, up to 10 requests. If a file has changed since, or
+changed outside metron during the request, nothing is undone. It covers `apply_patch` and
+`edit_file`, not files changed by `run_command`, and it is forgotten when metron exits.
 
 ### Saving sessions
 

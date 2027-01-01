@@ -25,6 +25,7 @@ const helpText = `Commands:
   /config  show the active settings and where they came from
   /reset   clear the conversation history (keeps the system prompt)
   /history show how much conversation is being carried
+  /undo    reverse the edits from the last request that made any
   /budget  show the per-turn token limit; /budget 8000 sets it, /budget off removes it
   /map     rebuild the repo map, keeping the conversation
   /save    save this conversation now
@@ -50,6 +51,7 @@ type stepper interface {
 	RefreshMap() string
 	TokenBudget() (limit, next int)
 	SetTokenBudget(limit int)
+	Undo() (string, error)
 }
 
 // exit is indirected so tests can exercise main without killing the process.
@@ -396,6 +398,12 @@ func command(out io.Writer, input string, cfg config.Config, cfgPath string, env
 		msgs, bytes := bot.HistorySize()
 		fmt.Fprintf(out, "history: %d messages, ~%d bytes (budget: %d messages; /reset clears it)\n",
 			msgs, bytes, cfg.MaxHistoryMessages)
+	case "/undo":
+		message, err := bot.Undo()
+		if err != nil {
+			message = fmt.Sprintf("\033[31mError: %v\033[0m", err)
+		}
+		fmt.Fprintln(out, message)
 	case "/map":
 		fmt.Fprintln(out, bot.RefreshMap())
 	case "/tags":

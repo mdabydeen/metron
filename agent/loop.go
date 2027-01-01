@@ -94,6 +94,7 @@ type Agent struct {
 	seedCount int
 
 	requestStart  int     // index of the message that started the current Step
+	undone        string  // told to the model with the next request
 	dropped       int     // messages removed from this conversation so far
 	spentTokens   int     // prompt tokens used by the current Step
 	bytesPerToken float64 // calibrated from server counts; zero until the first
@@ -143,6 +144,9 @@ func New(client Chatter, opts Options) *Agent {
 	// Rooted rather than NewEnv: replacing the whole Env would discard whatever
 	// else the caller configured on it, the command allowlist included.
 	opts.Env = opts.Env.Rooted()
+	if opts.Env.Undo == nil {
+		opts.Env.Undo = &tools.UndoLog{}
+	}
 	unavailable := opts.Env.UnavailableTools()
 	advertised := advertise(unavailable, opts.DisabledTools)
 	schemas := make([]llm.Tool, 0, len(advertised))
@@ -217,6 +221,7 @@ func (a *Agent) Reset() {
 	a.messages = a.seed()
 	a.seedCount = len(a.messages)
 	a.dropped = 0
+	a.undone = ""
 }
 
 var toolDefs = map[string]llm.Tool{
@@ -335,6 +340,8 @@ var toolDefs = map[string]llm.Tool{
 }
 
 func (a *Agent) Step(ctx context.Context, userPrompt string) (string, error) {
+	a.opts.Env.Undo.Begin()
+	userPrompt, a.undone = a.undone+userPrompt, ""
 	a.requestStart = len(a.messages)
 	a.messages = append(a.messages, llm.Message{Role: "user", Content: userPrompt})
 	a.lastUsage, a.lastCalls, a.spentTokens = llm.Usage{}, 0, 0
