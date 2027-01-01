@@ -4,7 +4,7 @@ COVERPROFILE=coverage.out
 DOCKER_IMAGE=metron-test
 
 .PHONY: build install test race cover vet vuln fmt lint check \
-        docker-build docker-test docker-race docker-cover test-live \
+        docker-build docker-test docker-race docker-cover test-live bench \
         release-check release-snapshot clean
 
 # ---------------------------------------------------------------- build ----
@@ -92,6 +92,13 @@ docker-cover: docker-build
 
 test-live:
 	go test -tags=live -run Live -v -timeout 30m ./cmd/metron
+
+# Measures real models on the tasks in bench/. Needs Ollama, ripgrep and ctags:
+#   make bench METRON_BENCH_MODELS=qwen2.5-coder:7b
+bench:
+	go test -tags=bench -count=1 -run TestBenchmark -v -timeout 0 ./bench
+
+export METRON_BENCH_MODELS METRON_BENCH_RUNS METRON_BENCH_FORMATS METRON_BENCH_MAPS METRON_BENCH_TASKS
 
 clean:
 	rm -rf bin/ dist/ .tags $(COVERPROFILE)
