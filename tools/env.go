@@ -70,6 +70,9 @@ type Env struct {
 	// FormatDiff, so a zero Env keeps the original behaviour.
 	EditFormat string
 
+	// Hook is a program and its arguments that can block a tool call; see Blocked.
+	Hook []string
+
 	// AllowFuzzyEdits lets edit_file match while ignoring trailing whitespace and
 	// then indentation. Off by default: the quote must match exactly.
 	AllowFuzzyEdits bool

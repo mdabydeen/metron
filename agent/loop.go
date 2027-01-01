@@ -343,6 +343,10 @@ func (a *Agent) dispatch(ctx context.Context, call llm.ToolCall) (result string)
 		fmt.Fprintf(a.progress(), "\033[33m[refused: %s]\033[0m\n", name)
 		return refusal
 	}
+	if reason := a.opts.Env.Blocked(ctx, name, args); reason != "" {
+		fmt.Fprintf(a.progress(), "\033[33m[blocked by pre_tool_hook: %s]\033[0m\n", name)
+		return reason
+	}
 	fmt.Fprintf(a.progress(), "\033[33m[executing: %s]\033[0m\n", name)
 
 	switch name {

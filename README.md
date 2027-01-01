@@ -361,6 +361,7 @@ cp metron.example.json .metron.json
 | `edit_format` | `"diff"` | how edits are expressed: `diff` (`apply_patch`) or `search_replace` (`edit_file`) |
 | `excluded_paths` | credential files | globs no tool may read, list, search or edit; see below |
 | `allowed_commands` | `[]` | argv prefixes `run_command` may execute; empty withdraws the tool |
+| `pre_tool_hook` | `[]` | program that can block a tool call; see below |
 | `verification_commands` | `[]` | commands metron runs after a request that changed files; see below |
 | `max_repair_attempts` | `1` | times a failed check goes back to the model; `0` only reports it |
 | `max_repeated_calls` | `3` | stop once the same tool call has returned the same result this often; `0` turns it off |
@@ -504,6 +505,27 @@ If it still fails, the request ends with an error, and `metron -p` exits with st
 stay in place; `/undo` reverses them. Each check must be covered by `allowed_commands` and asks for
 approval like any other command. A check you decline is skipped.
 
+### Blocking tool calls
+
+`pre_tool_hook` names a program that metron runs before every tool call the model makes. Give its
+full path, then any arguments:
+
+```json
+{ "pre_tool_hook": ["/Users/you/bin/metron-hook"] }
+```
+
+It gets the call on stdin as `{"tool": "edit_file", "args": {"path": "go.mod", ...}}`. Exit status
+0 allows it. Anything else blocks it, and what the program printed tells the model why:
+
+```bash
+#!/bin/sh
+if grep -q 'go\.mod'; then echo "go.mod is managed by hand"; exit 1; fi
+```
+
+A hook that is missing, fails or takes over 10 seconds blocks the call too. Edits and commands it
+allows still need your approval. The hook always comes from your own config, even in a project
+that has its own. It doesn't see `verification_commands`, which metron runs itself.
+
 ### Undoing edits
 
 `/undo` puts back every file the last request's edits changed, including your own uncommitted work
@@ -552,7 +574,7 @@ project, and the oldest are dropped past 1 MiB.
 The per-project `<repository-root>/.metron.json` is untrusted: a repository can ship one,
 and so it could be used to turn metron loose. It may tune budgets and the model, but it
 **cannot** enable `auto_approve_patches` or `auto_approve_commands`, grant `allowed_commands`, set `verification_commands`, or move the model off
-the machine via `provider` or `endpoint`, name an `api_key_env`, set `system_prompt_extra` or `model_profiles`, or turn on `save_sessions` or `save_stats`. A project file that asks for any of these is ignored with a
+the machine via `provider` or `endpoint`, name an `api_key_env`, set `system_prompt_extra` or `model_profiles`, set or remove `pre_tool_hook`, or turn on `save_sessions` or `save_stats`. A project file that asks for any of these is ignored with a
 warning on stderr at startup and under `--doctor`. To let a specific project's
 `allowed_commands` (or a non-local `endpoint`) through for a run, set
 `METRON_ALLOW_PROJECT_COMMANDS` and/or `METRON_ALLOW_PROJECT_ENDPOINT`:
