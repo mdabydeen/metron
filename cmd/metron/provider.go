@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 
 	"github.com/mdabydeen/metron/agent"
@@ -14,6 +15,7 @@ import (
 type provider interface {
 	agent.Chatter
 	modelProber
+	Models(context.Context) ([]string, error)
 }
 
 // newProvider builds the client for the configured API.
