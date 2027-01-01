@@ -148,7 +148,7 @@ differences from macOS and Linux:
   file modes, so keep projects with saved sessions out of shared folders.
 - `pre_tool_hook` must name an `.exe`, `.bat` or `.cmd` file; a shell script won't start.
 
-Windows builds come with releases after v0.3.0.
+Windows builds come with v0.4.0 and later.
 
 Or build from a clone:
 
