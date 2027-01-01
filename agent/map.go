@@ -11,6 +11,9 @@ import (
 // touching the conversation.
 func (a *Agent) seed() []llm.Message {
 	prompt := systemPrompt(a.advertised)
+	if a.opts.PlanMode {
+		prompt += "\n" + planPrompt
+	}
 	if a.opts.SystemPromptExtra != "" {
 		prompt += "\n" + a.opts.SystemPromptExtra
 	}
@@ -43,9 +46,6 @@ func (a *Agent) RefreshMap() string {
 	if a.opts.RepoMapTokens <= 0 {
 		return "The repo map is off. Set repo_map_tokens to turn it on."
 	}
-	body := a.messages[a.seedLen():]
-	a.messages = a.seed()
-	a.seedCount = len(a.messages)
-	a.messages = append(a.messages, body...)
+	a.reseed()
 	return fmt.Sprintf("Repo map refreshed (budget: %d tokens).", a.opts.RepoMapTokens)
 }

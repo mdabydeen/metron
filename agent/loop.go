@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -61,6 +62,9 @@ type Options struct {
 	// result this many times. Zero turns it off.
 	MaxRepeatedCalls int
 
+	// PlanMode starts the agent read-only: no edits and no commands.
+	PlanMode bool
+
 	// Progress receives one "[executing: tool]" line per dispatched call. A nil
 	// writer discards them, so the loop stays usable as a library.
 	Progress io.Writer
@@ -103,9 +107,9 @@ type Agent struct {
 	lastCalls int
 	report    Report
 
-	// advertised is the tool set sent with every request, fixed when the agent
-	// is built. Schemas are paid for on every model call, so a tool that cannot
-	// run here is left out rather than offered and refused.
+	// advertised is the tool set sent with every request, set by equip. Schemas
+	// are paid for on every model call, so a tool that cannot run here is left out
+	// rather than offered and refused.
 	advertised  []string
 	schemas     []llm.Tool
 	unavailable map[string]string
@@ -116,6 +120,7 @@ type Agent struct {
 
 	requestStart  int     // index of the message that started the current Step
 	undone        string  // told to the model with the next request
+	planOver      string  // likewise, after plan mode is turned off
 	dropped       int     // messages removed from this conversation so far
 	spentTokens   int     // prompt tokens used by the current Step
 	bytesPerToken float64 // calibrated from server counts; zero until the first
@@ -168,19 +173,12 @@ func New(client Chatter, opts Options) *Agent {
 	if opts.Env.Undo == nil {
 		opts.Env.Undo = &tools.UndoLog{}
 	}
-	unavailable := opts.Env.UnavailableTools()
-	advertised := advertise(unavailable, opts.DisabledTools)
-	schemas := make([]llm.Tool, 0, len(advertised))
-	for _, name := range advertised {
-		schemas = append(schemas, describeTool(name, opts.Env))
-	}
 	a := &Agent{
 		client:      client,
 		opts:        opts,
-		advertised:  advertised,
-		schemas:     schemas,
-		unavailable: unavailable,
+		unavailable: opts.Env.UnavailableTools(),
 	}
+	a.equip()
 	a.Reset()
 	return a
 }
@@ -242,12 +240,13 @@ func (a *Agent) Reset() {
 	a.messages = a.seed()
 	a.seedCount = len(a.messages)
 	a.dropped = 0
-	a.undone = ""
+	a.undone, a.planOver = "", ""
 }
 
 func (a *Agent) Step(ctx context.Context, userPrompt string) (string, error) {
 	a.opts.Env.Undo.Begin()
-	userPrompt, a.undone = a.undone+userPrompt, ""
+	userPrompt = a.planOver + a.undone + userPrompt
+	a.undone, a.planOver = "", ""
 	a.requestStart = len(a.messages)
 	a.messages = append(a.messages, llm.Message{Role: "user", Content: userPrompt})
 	a.lastUsage, a.lastCalls, a.spentTokens = llm.Usage{}, 0, 0
@@ -434,6 +433,9 @@ func (a *Agent) refuse(name string) (string, bool) {
 	}
 	if reason, broken := a.unavailable[name]; broken {
 		return fmt.Sprintf("%s is unavailable in this project: %s. Do not retry it.", name, reason), true
+	}
+	if a.opts.PlanMode && slices.Contains(changingTools, name) {
+		return fmt.Sprintf("%s is off in plan mode. Do not retry it; describe the change instead.", name), true
 	}
 	return fmt.Sprintf("%s has been disabled by the operator. Do not retry it.", name), true
 }
