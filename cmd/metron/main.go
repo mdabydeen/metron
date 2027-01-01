@@ -153,7 +153,7 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 	}
 	// One-shot mode wants exactly one clean answer on stdout, so it never
 	// streams; there is no reader watching it arrive.
-	streamed := cfg.Stream && f.prompt == ""
+	streamed := cfg.Stream && f.prompt == "" && !f.doctor
 	if streamed {
 		clientOpts.Sink = out
 	} else {
