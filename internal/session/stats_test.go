@@ -60,7 +60,7 @@ func TestStatisticsStayBounded(t *testing.T) {
 	if err := s.RecordRun(Run{Model: "first"}); err != nil {
 		t.Fatal(err)
 	}
-	old := strings.Repeat(`{"model":"old"}`+"\n", maxStatsBytes/16+1)
+	old := strings.Repeat(`{"model":"old"}`+"\n", maxLogBytes/16+1)
 	if err := os.WriteFile(statsPath(s), []byte(old), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestStatisticsStayBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	runs, err := s.Runs()
-	if err != nil || len(runs) > maxStatsBytes/16*3/4 || runs[len(runs)-1].Model != "new" {
+	if err != nil || len(runs) > maxLogBytes/16*3/4 || runs[len(runs)-1].Model != "new" {
 		t.Fatalf("%d runs kept, %v", len(runs), err)
 	}
 }
@@ -120,7 +120,7 @@ func TestRecordRunReportsFailures(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root ignores permissions")
 	}
-	big := strings.Repeat("{}\n", maxStatsBytes/3+1)
+	big := strings.Repeat("{}\n", maxLogBytes/3+1)
 	for name, tc := range map[string]struct {
 		contents          string
 		fileMode, dirMode os.FileMode

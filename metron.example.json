@@ -46,6 +46,7 @@
 
   "save_sessions": false,
   "save_stats": false,
+  "save_input_history": false,
   "session_max_bytes": 4194304,
   "session_max_count": 50,
   "session_max_age_days": 30,

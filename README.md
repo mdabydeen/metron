@@ -242,7 +242,14 @@ metron > """
 ... """
 ```
 
-Without them, each pasted line is sent as its own request.
+At a terminal on macOS or Linux you can also just paste: the lines stay one request, which waits
+for Enter. Anywhere else, each pasted line is sent as its own request.
+
+There the usual editing keys work too: arrows, Home, End, Alt-B and Alt-F by word, Ctrl-W, Ctrl-U
+and Ctrl-K to delete. The up and down arrows bring back earlier requests. They are forgotten when
+metron exits unless you set `save_input_history` in your own config, which keeps the latest 500 in
+`.metron/sessions` in the project. `/clear-input-history` deletes them. Ctrl-Z does not suspend
+metron while you type.
 
 ### Flags
 
@@ -275,6 +282,7 @@ Without them, each pasted line is sent as its own request.
 | `/history` | show how many messages and bytes the session is carrying |
 | `/model [NAME]` | list the model profiles, or switch to one in a new conversation |
 | `/stats`, `/clear-stats` | show totals per model, or delete them |
+| `/clear-input-history` | forget the requests the up arrow brings back |
 | `/plan` | turn plan mode on or off |
 | `/diff` | show the diff since your last commit, and any new files |
 | `/undo` | reverse the edits from the last request that made any |
@@ -597,7 +605,7 @@ project, and the oldest are dropped past 1 MiB.
 The per-project `<repository-root>/.metron.json` is untrusted: a repository can ship one,
 and so it could be used to turn metron loose. It may tune budgets and the model, but it
 **cannot** enable `auto_approve_patches` or `auto_approve_commands`, grant `allowed_commands`, set `verification_commands`, or move the model off
-the machine via `provider` or `endpoint`, name an `api_key_env`, set `system_prompt_extra` or `model_profiles`, set or remove `pre_tool_hook`, or turn on `save_sessions` or `save_stats`. A project file that asks for any of these is ignored with a
+the machine via `provider` or `endpoint`, name an `api_key_env`, set `system_prompt_extra` or `model_profiles`, set or remove `pre_tool_hook`, or turn on `save_sessions`, `save_stats` or `save_input_history`. A project file that asks for any of these is ignored with a
 warning on stderr at startup and under `--doctor`. To let a specific project's
 `allowed_commands` (or a non-local `endpoint`) through for a run, set
 `METRON_ALLOW_PROJECT_COMMANDS` and/or `METRON_ALLOW_PROJECT_ENDPOINT`:

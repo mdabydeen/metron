@@ -14,9 +14,9 @@ import (
 // statsFile holds one JSON line per request, next to the saved sessions.
 const statsFile = "stats.ndjson"
 
-// maxStatsBytes bounds that file, which is some 7,000 requests. Past it the
+// maxLogBytes bounds that file, which is some 7,000 requests. Past it the
 // older half is dropped.
-const maxStatsBytes = 1 << 20
+const maxLogBytes = 1 << 20
 
 // Run is what one request cost and how it ended. It never holds a prompt, a
 // path, an endpoint or anything the model said.
@@ -31,28 +31,31 @@ type Run struct {
 }
 
 // RecordRun adds one request to the statistics.
-func (s Store) RecordRun(run Run) error {
+func (s Store) RecordRun(run Run) error { return s.appendLine(statsFile, run) }
+
+// appendLine adds v to the named file as a line of JSON.
+func (s Store) appendLine(name string, v any) error {
 	root, err := s.openStore(true)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = root.Close() }()
-	line, err := json.Marshal(run)
+	line, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
-	data, err := readStats(root)
+	data, err := readLog(root, name)
 	if err != nil {
 		return err
 	}
-	if len(data) > maxStatsBytes {
+	if len(data) > maxLogBytes {
 		data = data[len(data)/2:]
-		if err := atomicSave(root, statsFile, data[bytes.IndexByte(data, '\n')+1:]); err != nil {
+		if err := atomicSave(root, name, data[bytes.IndexByte(data, '\n')+1:]); err != nil {
 			return err
 		}
 	}
 	// One short append, so sessions that finish together do not lose each other's.
-	f, err := root.OpenFile(statsFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	f, err := root.OpenFile(name, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
@@ -61,33 +64,25 @@ func (s Store) RecordRun(run Run) error {
 	return err
 }
 
-// readStats returns the file's contents, or nothing if there is none yet.
-func readStats(root *os.Root) ([]byte, error) {
-	if err := regularFile(root, statsFile); os.IsNotExist(err) {
+// readLog returns the file's contents, or nothing if there is none yet.
+func readLog(root *os.Root, name string) ([]byte, error) {
+	if err := regularFile(root, name); os.IsNotExist(err) {
 		return nil, nil
 	} else if err != nil {
 		return nil, err
 	}
-	f, err := root.Open(statsFile)
+	f, err := root.Open(name)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = f.Close() }()
-	return io.ReadAll(io.LimitReader(f, 2*maxStatsBytes))
+	return io.ReadAll(io.LimitReader(f, 2*maxLogBytes))
 }
 
 // Runs returns the recorded requests, oldest first. A line cut short by a crash
 // is skipped.
 func (s Store) Runs() ([]Run, error) {
-	root, err := s.openStore(false)
-	if os.IsNotExist(err) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = root.Close() }()
-	data, err := readStats(root)
+	data, err := s.readLines(statsFile)
 	if err != nil {
 		return nil, err
 	}
@@ -102,14 +97,17 @@ func (s Store) Runs() ([]Run, error) {
 }
 
 // ClearRuns deletes the statistics.
-func (s Store) ClearRuns() error {
+func (s Store) ClearRuns() error { return s.removeLines(statsFile) }
+
+// removeLines deletes the named file, if there is one.
+func (s Store) removeLines(name string) error {
 	root, err := s.openStore(false)
 	if err == nil {
 		defer func() { _ = root.Close() }()
-		err = root.Remove(statsFile)
+		err = root.Remove(name)
 	}
 	if err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("clear statistics: %w", err)
+		return fmt.Errorf("clear %s: %w", name, err)
 	}
 	return nil
 }

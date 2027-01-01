@@ -13,6 +13,7 @@ const helpText = `Commands:
   /map     rebuild the repo map, keeping the conversation
   /save    save this conversation now
   /sessions list saved sessions
+  /clear-input-history  forget the requests the up arrow brings back
   /stats   show totals per model; /clear-stats deletes them
   /delete-session <id>  delete one
   /prune-sessions       delete sessions past the configured limits
