@@ -25,6 +25,7 @@ const helpText = `Commands:
   /config  show the active settings and where they came from
   /reset   clear the conversation history (keeps the system prompt)
   /history show how much conversation is being carried
+  /model   list the model profiles, or switch with /model NAME
   /undo    reverse the edits from the last request that made any
   /budget  show the per-turn token limit; /budget 8000 sets it, /budget off removes it
   /map     rebuild the repo map, keeping the conversation
@@ -67,16 +68,17 @@ func main() {
 // flags is the command line. metron is a REPL first, so every flag here exists
 // to make the same agent usable from a script.
 type flags struct {
-	prompt      string
-	yes         bool
-	yesCommands bool
-	json        bool
-	events      bool
-	doctor      bool
-	probeTools  bool
-	resume      string
-	resumeLast  bool
-	showVersion bool
+	prompt       string
+	yes          bool
+	yesCommands  bool
+	json         bool
+	events       bool
+	modelProfile string
+	doctor       bool
+	probeTools   bool
+	resume       string
+	resumeLast   bool
+	showVersion  bool
 }
 
 // parseFlags reads the command line. It reports ok=false when the process
@@ -90,6 +92,7 @@ func parseFlags(args []string, errOut io.Writer) (f flags, code int, ok bool) {
 	fs.BoolVar(&f.yesCommands, "yes-commands", false, "run allowed commands without asking (required by -p to run them)")
 	fs.BoolVar(&f.json, "json", false, "with -p, print one JSON object instead of the answer")
 	fs.BoolVar(&f.events, "events", false, "with -p, print a JSON line for each tool call and for the result")
+	fs.StringVar(&f.modelProfile, "model-profile", "", "use the named entry from model_profiles")
 	fs.BoolVar(&f.doctor, "doctor", false, "check configuration, dependencies, endpoint and model, then exit")
 	fs.BoolVar(&f.probeTools, "probe-tools", false, "with --doctor, also ask the model to make one test tool call")
 	fs.StringVar(&f.resume, "resume", "", "continue the saved session with this id")
@@ -140,26 +143,21 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 	cfg := res.Config
 	path := res.Path
 
-	// Validate has already accepted cfg.Think, so the error cannot occur here.
-	think, _ := config.ThinkSetting(cfg.Think)
-	clientOpts := llm.Options{
-		Temperature:     cfg.Temperature,
-		TopP:            cfg.TopP,
-		NumCtx:          cfg.NumCtx,
-		MaxOutputTokens: cfg.MaxOutputTokens,
-		Timeout:         time.Duration(cfg.TimeoutSeconds) * time.Second,
-		Stream:          cfg.Stream,
-		Think:           think,
+	if f.modelProfile != "" {
+		if cfg, err = cfg.WithModelProfile(f.modelProfile); err != nil {
+			fmt.Fprintf(errOut, "\033[31m%v\033[0m\n", err)
+			return 2
+		}
 	}
+
 	// One-shot mode wants exactly one clean answer on stdout, so it never
 	// streams; there is no reader watching it arrive.
 	streamed := cfg.Stream && f.prompt == "" && !f.doctor
+	var sink io.Writer
 	if streamed {
-		clientOpts.Sink = out
-	} else {
-		clientOpts.Stream = false
+		sink = out
 	}
-	client := newProvider(cfg, clientOpts)
+	client := newProvider(cfg, clientOptions(cfg, sink))
 
 	// One scanner serves both the REPL and the patch prompt. Two would race for
 	// the same stdin and the second would lose whatever the first had buffered.
@@ -328,6 +326,10 @@ func run(ctx context.Context, scanner *bufio.Scanner, out io.Writer, cfg config.
 		}
 		input := strings.TrimSpace(scanner.Text())
 		if input == "" {
+			continue
+		}
+		if next, ok := modelCommand(out, input, cfg, bot, streamed); ok {
+			cfg = next
 			continue
 		}
 		if done := command(out, input, cfg, cfgPath, env, bot); done {

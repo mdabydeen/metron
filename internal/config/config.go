@@ -61,6 +61,9 @@ type Config struct {
 	// model calls. Zero means no limit.
 	MaxPromptTokens int `json:"max_prompt_tokens"`
 
+	// ModelProfiles are alternatives to switch to by name.
+	ModelProfiles map[string]ModelProfile `json:"model_profiles"`
+
 	// SystemPromptExtra is the operator's own addition to the system prompt.
 	SystemPromptExtra string `json:"system_prompt_extra"`
 
@@ -160,6 +163,7 @@ func Defaults() Config {
 		EditFormat:            tools.FormatDiff,
 		InstructionsFile:      "METRON.md",
 		InstructionsBytes:     2000,
+		ModelProfiles:         map[string]ModelProfile{},
 		AllowedCommands:       []string{},
 		VerificationCommands:  []string{},
 		MaxRepairAttempts:     1,
@@ -337,6 +341,11 @@ func (c Config) Validate() error {
 		problems = append(problems, "model must not be empty")
 	}
 	problems = append(problems, c.providerProblems()...)
+	for _, name := range c.ProfileNames() {
+		if _, err := c.WithModelProfile(name); err != nil {
+			problems = append(problems, err.Error())
+		}
+	}
 	if c.SessionMaxAgeDays > maxSessionAgeDays {
 		problems = append(problems, fmt.Sprintf("session_max_age_days must be <= %d (got %d)", maxSessionAgeDays, c.SessionMaxAgeDays))
 	}

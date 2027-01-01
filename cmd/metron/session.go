@@ -20,6 +20,7 @@ type conversation interface {
 	Messages() []llm.Message
 	Restore(messages []llm.Message)
 	Report() agent.Report
+	SetModel(client agent.Chatter, contextWindow, reservedOutput int)
 }
 
 // recorder is the agent with saving added. It saves after every turn rather than
