@@ -17,6 +17,7 @@
   "max_history_messages": 60,
   "max_prompt_tokens": 0,
   "repo_map_tokens": 0,
+  "profile": "standard",
   "model_profiles": {},
   "system_prompt_extra": "",
   "instructions_file": "METRON.md",

@@ -61,6 +61,9 @@ type Config struct {
 	// model calls. Zero means no limit.
 	MaxPromptTokens int `json:"max_prompt_tokens"`
 
+	// Profile names the set of budgets to start from.
+	Profile string `json:"profile"`
+
 	// ModelProfiles are alternatives to switch to by name.
 	ModelProfiles map[string]ModelProfile `json:"model_profiles"`
 
@@ -164,6 +167,7 @@ func Defaults() Config {
 		EditFormat:            tools.FormatDiff,
 		InstructionsFile:      "METRON.md",
 		InstructionsBytes:     2000,
+		Profile:               ProfileStandard,
 		ModelProfiles:         map[string]ModelProfile{},
 		AllowedCommands:       []string{},
 		VerificationCommands:  []string{},
@@ -300,6 +304,7 @@ func LoadFrom(projectRoot string) (Result, error) {
 		if err != nil {
 			return result, fmt.Errorf("read config %s: %w", path, err)
 		}
+		cfg = profileDefaults(data)
 		dec := json.NewDecoder(strings.NewReader(string(data)))
 		dec.DisallowUnknownFields()
 		if err := dec.Decode(&cfg); err != nil {
@@ -353,6 +358,9 @@ func (c Config) Validate() error {
 		problems = append(problems, "model must not be empty")
 	}
 	problems = append(problems, c.providerProblems()...)
+	if !slices.Contains(budgetProfiles, c.Profile) {
+		problems = append(problems, fmt.Sprintf("profile must be one of %s (got %q)", strings.Join(budgetProfiles, ", "), c.Profile))
+	}
 	for _, name := range c.ProfileNames() {
 		if _, err := c.WithModelProfile(name); err != nil {
 			problems = append(problems, err.Error())

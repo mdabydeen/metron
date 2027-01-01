@@ -54,6 +54,7 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 - `--worktree NAME` works in a separate git worktree on its own branch, so edits stay out of your
   checkout.
 - `--setup` asks for a server and model and saves them to your own config.
+- `profile` sets all the budgets at once: `tight`, `standard` or `roomy`.
 - `/undo` reverses the edits from the last request that made any. It never overwrites a file that
   changed since.
 - Conversations can be saved and continued: `save_sessions`, `/save`, `/sessions`, `--resume ID`
