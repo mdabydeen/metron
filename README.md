@@ -276,6 +276,7 @@ Without them, each pasted line is sent as its own request.
 | `/model [NAME]` | list the model profiles, or switch to one in a new conversation |
 | `/stats`, `/clear-stats` | show totals per model, or delete them |
 | `/plan` | turn plan mode on or off |
+| `/diff` | show the diff since your last commit, and any new files |
 | `/undo` | reverse the edits from the last request that made any |
 | `/budget` | show the per-turn token limit; `/budget 8000` sets it, `/budget off` removes it |
 | `/map` | rebuild the repo map, keeping the conversation |
@@ -563,7 +564,7 @@ last commit, so uncommitted changes are not in it. Use the same name to return t
 commits, merges or deletes it; when you are done:
 
 ```bash
-git -C .metron/worktrees/fix-login diff          # review, then commit there
+git -C .metron/worktrees/fix-login diff          # or /diff in metron; then commit there
 git merge metron/fix-login                       # bring the commits over
 git worktree remove .metron/worktrees/fix-login  # clean up
 ```
