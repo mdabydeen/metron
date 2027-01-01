@@ -29,7 +29,7 @@ The default test suite is hermetic and keeps 100% statement coverage: no Ollama 
 ripgrep and no Universal Ctags needed (git is used for real, and those tests skip if it is
 missing). Keep it that way — see the Testing section below. Runtime requires `ctags` and `rg` (ripgrep) on PATH, and a reachable Ollama server. Connection settings come from `internal/config` (a `.metron.json` file, overridden by `OLLAMA_HOST`/`OLLAMA_MODEL`).
 
-Note for local work on this machine: there is no `rg` binary and `/usr/bin/ctags` is BSD ctags, so `search_text` cannot run here and `find_symbol` covers Go only — use `make docker-test` to exercise them. Streaming is off, so `timeout_seconds` must cover a whole generation; the 180s default is tight for a large local model.
+Note for local work on this machine: `rg` and Universal Ctags are installed through Homebrew, so `go test -tags=integration ./...` runs here; `make docker-test` still covers the unprivileged permission cases. With `stream` off, `timeout_seconds` must cover a whole generation; the 180s default is tight for a large local model.
 
 ## Architecture
 
