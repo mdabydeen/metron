@@ -9,6 +9,8 @@ import (
 )
 
 type ToolCall struct {
+	// ID pairs a call with its result for APIs that need it. Ollama sends none.
+	ID       string `json:"id,omitempty"`
 	Function struct {
 		Name      string         `json:"name"`
 		Arguments map[string]any `json:"arguments"`
@@ -22,8 +24,10 @@ type Message struct {
 	// a reply carrying several tool calls comes back as N anonymous results in
 	// arrival order, leaving the model to guess the pairing -- exactly the
 	// guessing the system prompt forbids.
-	ToolName  string     `json:"tool_name,omitempty"`
-	ToolCalls []ToolCall `json:"tool_calls,omitempty"`
+	ToolName string `json:"tool_name,omitempty"`
+	// ToolCallID is the ID of the call a role:"tool" message answers.
+	ToolCallID string     `json:"tool_call_id,omitempty"`
+	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
 }
 
 type Tool struct {
@@ -77,6 +81,9 @@ type Options struct {
 	// for models that switch reasoning on and off, or a level such as "low" for
 	// models that grade it. nil leaves the choice to the model.
 	Think any
+
+	// APIKey is sent as a bearer token by clients whose API uses one.
+	APIKey string
 }
 
 // DefaultOptions matches metron's built-in configuration.
@@ -88,6 +95,8 @@ func DefaultOptions() Options {
 // decide whether a configured model can drive tools.
 type ModelInfo struct {
 	Capabilities []string `json:"capabilities"`
+	// ToolSupportUnknown is set when the API does not report capabilities.
+	ToolSupportUnknown bool `json:"-"`
 }
 
 // Supports reports whether the server advertised a named model capability.

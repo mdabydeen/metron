@@ -67,6 +67,6 @@ func EndpointWarning(endpoint string) string {
 	if u != nil && u.Scheme == "http" {
 		transport = "leaves this machine over cleartext http"
 	}
-	return fmt.Sprintf("endpoint %q is not a loopback Ollama: every request, with its full conversation, "+
+	return fmt.Sprintf("endpoint %q is not a loopback address: every request, with its full conversation, "+
 		"%s -- review it before trusting the project", endpoint, transport)
 }

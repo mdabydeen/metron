@@ -1,5 +1,7 @@
 {
+  "provider": "ollama",
   "endpoint": "http://localhost:11434/api/chat",
+  "api_key_env": "",
   "model": "qwen2.5-coder:32b",
   "timeout_seconds": 180,
   "stream": true,

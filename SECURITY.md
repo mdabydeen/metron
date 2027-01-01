@@ -34,7 +34,7 @@ it means the threat model is unusual.
   unwanted is one `git checkout` away.
 - `-p/--prompt` without `--yes` fails closed: nobody is at the keyboard to approve, so
   patches are refused rather than applied unattended.
-- **A project's config file is untrusted.** `<repo>/.metron.json` is data the repository ships, so it may tune budgets and the model but may **not** enable `auto_approve_patches`, grant `allowed_commands`, or move the model off the machine by setting a non-default `endpoint` (a data-exfiltration and remote-control channel). A project file that asks for any of these is refused with a warning on stderr at startup and in `--doctor`, and the operator can permit a project's `allowed_commands` and/or non-local `endpoint` for a run by setting `METRON_ALLOW_PROJECT_COMMANDS` and/or `METRON_ALLOW_PROJECT_ENDPOINT` to `1` (also accepted: `true`, `yes`). The operator's own config -- `~/.metron/config.json` or the file `METRON_CONFIG` names -- is trusted and may set any of them, as may the `OLLAMA_HOST` and `OLLAMA_MODEL` environment overrides.
+- **A project's config file is untrusted.** `<repo>/.metron.json` is data the repository ships, so it may tune budgets and the model but may **not** enable `auto_approve_patches`, grant `allowed_commands`, or move the model off the machine by setting `provider` or a non-default `endpoint` (a data-exfiltration and remote-control channel). It may never set `api_key_env`, even with the opt-in below, since that could send any secret in your environment to its endpoint. A project file that asks for any of these is refused with a warning on stderr at startup and in `--doctor`, and the operator can permit a project's `allowed_commands` and/or non-local `endpoint` for a run by setting `METRON_ALLOW_PROJECT_COMMANDS` and/or `METRON_ALLOW_PROJECT_ENDPOINT` to `1` (also accepted: `true`, `yes`). The operator's own config -- `~/.metron/config.json` or the file `METRON_CONFIG` names -- is trusted and may set any of them, as may the `OLLAMA_HOST` and `OLLAMA_MODEL` environment overrides.
 - `run_command` executes commands in your project. It is **off by default**: with no
   `allowed_commands` set, the tool is not offered to the model at all and its schema is
   not even sent. Turning it on is a deliberate act.
@@ -134,7 +134,8 @@ approval prompt, and does not claim to.
   turned into a network call, a non-loopback target is announced on stderr so a
   config that ships the conversation away is not a silent one, and any redirect the
   endpoint issues must retain the original host and scheme.
-- No credentials of any kind are read or stored. There is no login and no account.
+- No credentials are stored. The only one read is the environment variable you name in
+  `api_key_env`, which is sent only to your endpoint and removed from error messages.
 - No shell. External binaries (`rg`, `ctags`, `git`) are invoked with an explicit argument
   vector, never through `sh -c`, so a model-supplied string cannot become a shell command.
   Model-supplied values are additionally kept out of the flag namespace -- passed after `--`

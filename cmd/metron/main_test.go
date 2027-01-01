@@ -889,10 +889,10 @@ func TestRunDoctorAnnouncesANonLoopbackEndpoint(t *testing.T) {
 	// already decided. The doctor's "ollama: ok" line legitimately echoes the
 	// whole endpoint on stdout, so the marker for the exfiltration notice is the
 	// notice's own wording, not the host.
-	if !strings.Contains(errOut.String(), "not a loopback Ollama") {
+	if !strings.Contains(errOut.String(), "not a loopback address") {
 		t.Fatalf("stderr = %q, want the non-loopback endpoint announced", errOut.String())
 	}
-	if strings.Contains(out.String(), "not a loopback Ollama") {
+	if strings.Contains(out.String(), "not a loopback address") {
 		t.Fatalf("stdout = %q, want the exfiltration notice kept off the line-oriented report", out.String())
 	}
 }

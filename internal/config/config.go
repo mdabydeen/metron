@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -22,8 +23,14 @@ import (
 // behaviour exactly.
 type Config struct {
 	// Connection
+	// Provider is the API the endpoint speaks: "ollama", or "openai" for any
+	// OpenAI-compatible server, such as llama.cpp, LM Studio or vLLM.
+	Provider string `json:"provider"`
 	Endpoint string `json:"endpoint"`
-	Model    string `json:"model"`
+	// APIKeyEnv names the environment variable that holds the API key. The key
+	// itself never goes in a config file.
+	APIKeyEnv string `json:"api_key_env"`
+	Model     string `json:"model"`
 	// TimeoutSeconds bounds silence, not total generation time: a streamed
 	// reply that keeps arriving is never cut off, however long it takes.
 	TimeoutSeconds int  `json:"timeout_seconds"`
@@ -98,9 +105,16 @@ type Config struct {
 	AutoApprovePatches bool `json:"auto_approve_patches"`
 }
 
+// The values provider accepts.
+const (
+	ProviderOllama = "ollama"
+	ProviderOpenAI = "openai"
+)
+
 // Defaults returns the built-in configuration.
 func Defaults() Config {
 	return Config{
+		Provider:           ProviderOllama,
 		Endpoint:           "http://localhost:11434/api/chat",
 		Model:              "qwen2.5-coder:32b",
 		TimeoutSeconds:     180,
@@ -250,18 +264,27 @@ func LoadFrom(projectRoot string) (Result, error) {
 		break
 	}
 
-	// The environment wins, so a one-off override needs no file edit. These are
-	// operator-level and may set anything.
-	if v := os.Getenv("OLLAMA_HOST"); v != "" {
-		cfg.Endpoint = v
+	// Settled before the environment is read, because which variables apply
+	// depends on the provider.
+	if result.Source == SourceProject {
+		result.Warnings = applyProjectProvider(&cfg)
 	}
-	if v := os.Getenv("OLLAMA_MODEL"); v != "" {
-		cfg.Model = v
+
+	// The environment wins, so a one-off override needs no file edit. These are
+	// operator-level and may set anything. They describe an Ollama server, so
+	// they do not apply to another provider.
+	if cfg.Provider == ProviderOllama {
+		if v := os.Getenv("OLLAMA_HOST"); v != "" {
+			cfg.Endpoint = v
+		}
+		if v := os.Getenv("OLLAMA_MODEL"); v != "" {
+			cfg.Model = v
+		}
 	}
 
 	// The trust boundary and the warnings it produces both belong to loading, so
 	// they are settled here and handed to the caller rather than the REPL.
-	result.Warnings = applyProjectPolicy(&cfg, result.Source)
+	result.Warnings = append(result.Warnings, applyProjectPolicy(&cfg, result.Source)...)
 
 	if err := cfg.Validate(); err != nil {
 		result.Config = cfg
@@ -269,6 +292,23 @@ func LoadFrom(projectRoot string) (Result, error) {
 	}
 	result.Config = cfg
 	return result, nil
+}
+
+// applyProjectProvider stops a project file choosing where the conversation goes
+// by way of the provider, and returns the warnings. A project may never name the
+// API key variable: paired with its own endpoint, that would send it any secret
+// in the environment.
+func applyProjectProvider(cfg *Config) []string {
+	var warnings []string
+	if cfg.APIKeyEnv != "" {
+		cfg.APIKeyEnv = ""
+		warnings = append(warnings, "project .metron.json set api_key_env; ignored -- set it in your own config")
+	}
+	if cfg.Provider != Defaults().Provider && !optInProjectEndpoint() {
+		warnings = append(warnings, fmt.Sprintf("project .metron.json set provider %q; ignored, with its endpoint -- set METRON_ALLOW_PROJECT_ENDPOINT to permit it", cfg.Provider))
+		cfg.Provider, cfg.Endpoint = Defaults().Provider, Defaults().Endpoint
+	}
+	return warnings
 }
 
 // applyProjectPolicy enforces the trust boundary and returns the warnings a
@@ -302,9 +342,9 @@ func applyProjectPolicy(cfg *Config, source Source) []string {
 		// A non-default endpoint moves the whole conversation off the machine, so,
 		// like allowed_commands, a project may use one only with an operator opt-in.
 		// OLLAMA_HOST is the operator's own override and wins, so it is left to it.
-		if cfg.Endpoint != Defaults().Endpoint && os.Getenv("OLLAMA_HOST") == "" {
+		if cfg.Endpoint != Defaults().Endpoint && (cfg.Provider != ProviderOllama || os.Getenv("OLLAMA_HOST") == "") {
 			if optInProjectEndpoint() {
-				warnings = append(warnings, "project .metron.json points ollama at a non-default endpoint; you opted in with METRON_ALLOW_PROJECT_ENDPOINT")
+				warnings = append(warnings, "project .metron.json points metron at a non-default endpoint; you opted in with METRON_ALLOW_PROJECT_ENDPOINT")
 			} else {
 				endpoint := cfg.Endpoint
 				cfg.Endpoint = Defaults().Endpoint
@@ -358,6 +398,7 @@ func (c Config) Validate() error {
 	if strings.TrimSpace(c.Model) == "" {
 		problems = append(problems, "model must not be empty")
 	}
+	problems = append(problems, c.providerProblems()...)
 	for _, check := range []struct {
 		name string
 		val  int
@@ -422,6 +463,28 @@ func (c Config) Validate() error {
 		return fmt.Errorf("invalid config: %s", strings.Join(problems, "; "))
 	}
 	return nil
+}
+
+// providerProblems checks the settings that depend on the provider.
+func (c Config) providerProblems() []string {
+	var problems []string
+	switch c.Provider {
+	case ProviderOllama:
+	case ProviderOpenAI:
+		if u, err := url.Parse(c.Endpoint); err != nil || !strings.HasSuffix(u.Path, "/chat/completions") {
+			problems = append(problems, fmt.Sprintf("provider openai needs an endpoint ending in /chat/completions (got %q)", c.Endpoint))
+		}
+		if c.Think != "" {
+			problems = append(problems, "think works only with provider ollama")
+		}
+	default:
+		problems = append(problems, fmt.Sprintf("provider must be ollama or openai (got %q)", c.Provider))
+	}
+	// The value is not echoed, in case someone put the key itself here.
+	if c.APIKeyEnv != "" && os.Getenv(c.APIKeyEnv) == "" {
+		problems = append(problems, "api_key_env names an environment variable that is not set")
+	}
+	return problems
 }
 
 // thinkLevels are the think values metron accepts, besides "" for the model's

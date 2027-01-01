@@ -133,7 +133,7 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 	} else {
 		clientOpts.Stream = false
 	}
-	client := ollama.NewClient(cfg.Endpoint, cfg.Model, clientOpts)
+	client := newProvider(cfg, clientOpts)
 
 	// One scanner serves both the REPL and the patch prompt. Two would race for
 	// the same stdin and the second would lose whatever the first had buffered.
@@ -248,12 +248,15 @@ func runDoctor(ctx context.Context, out, errOut io.Writer, cfg config.Config, cf
 	info, err := prober.Probe(probeCtx)
 	if err != nil {
 		ready = false
-		fmt.Fprintf(out, "ollama: fail (%v)\n", err)
+		fmt.Fprintf(out, "%s: fail (%v)\n", cfg.Provider, err)
+	} else if info.ToolSupportUnknown {
+		fmt.Fprintf(out, "%s: ok (%s, model %s is available; this API does not say whether it supports tools)\n",
+			cfg.Provider, cfg.Endpoint, cfg.Model)
 	} else if !info.Supports("tools") {
 		ready = false
-		fmt.Fprintf(out, "ollama: fail (model %q does not advertise tool support)\n", cfg.Model)
+		fmt.Fprintf(out, "%s: fail (model %q does not advertise tool support)\n", cfg.Provider, cfg.Model)
 	} else {
-		fmt.Fprintf(out, "ollama: ok (%s, model %s supports tools)\n", cfg.Endpoint, cfg.Model)
+		fmt.Fprintf(out, "%s: ok (%s, model %s supports tools)\n", cfg.Provider, cfg.Endpoint, cfg.Model)
 		// A think setting the model cannot honour is not fatal -- Ollama may
 		// ignore it -- but the operator asked for something that is not happening.
 		if cfg.Think != "" && !info.Supports("thinking") {
