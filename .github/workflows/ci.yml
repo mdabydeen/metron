@@ -35,6 +35,32 @@ jobs:
       - name: Test
         run: go test ./...
 
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.26.12'
+
+      - name: Build and start
+        run: |
+          go build -o metron.exe ./cmd/metron
+          .\metron.exe --version
+
+      # Much of the suite stands in for programs with shell scripts, or checks
+      # Unix file modes, so only what applies to Windows runs here.
+      - name: Test paths, edits, undo, processes and worktrees
+        run: |
+          go test -count=1 -run '^TestWindows|LineEndings|^TestApplyPatchAppliesUnifiedDiff|^TestUndo' -skip '^TestUndoPutsEverythingBack' ./tools
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git config --global core.autocrlf false # these compare files git checks out
+          go test -count=1 -run 'Worktree|OneShot|InputJSON|JSON|^TestPlan|^TestEditor|^TestDiagnostics' ./cmd/metron
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go test -count=1 ./internal/pathpolicy ./llm ./ollama ./openai
+
   test:
     name: Full suite
     runs-on: ubuntu-latest
