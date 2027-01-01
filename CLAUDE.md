@@ -29,7 +29,7 @@ The default test suite is hermetic and keeps 100% statement coverage: no Ollama 
 ripgrep and no Universal Ctags needed (git is used for real, and those tests skip if it is
 missing). Keep it that way — see the Testing section below. Runtime requires `ctags` and `rg` (ripgrep) on PATH, and a reachable Ollama server. Connection settings come from `internal/config` (a `.metron.json` file, overridden by `OLLAMA_HOST`/`OLLAMA_MODEL`).
 
-Note for local work on this machine: there is no `rg` binary and `/usr/bin/ctags` is BSD ctags, so `find_symbol` and `search_text` cannot actually run here — use `make docker-test` to exercise them. Streaming is off, so `timeout_seconds` must cover a whole generation; the 180s default is tight for a large local model.
+Note for local work on this machine: there is no `rg` binary and `/usr/bin/ctags` is BSD ctags, so `search_text` cannot run here and `find_symbol` covers Go only — use `make docker-test` to exercise them. Streaming is off, so `timeout_seconds` must cover a whole generation; the 180s default is tight for a large local model.
 
 ## Architecture
 
@@ -42,7 +42,7 @@ Single-binary CLI with three layers:
 - **`agent`** — the agent loop (`Agent.Step`) and the system prompt that establishes the tool-only-access-to-code contract. Owns the persistent `[]llm.Message` history across turns. `New` takes a `Chatter` interface (the one-method subset of `*ollama.Client`) so the loop can be driven by a fake in tests.
 - **`tools`** — the seven tools exposed to the model (the two edit tools are alternatives; `EditFormat` picks one), plus the environment they run in:
   - `env.go`: `Env` — the project `Root` every path is resolved against and the `Budgets` every tool enforces. The tools are methods on it rather than free functions: `Root` has to reach all of them, and threading five budget parameters through each call had already stopped scaling. State is passed in, never global, so a caller can drive the tools against a scratch tree without touching process state. `resolve` rejects any path that escapes `Root` *after* following symlinks — checking before would refuse legitimate paths, since on macOS `/var` is a symlink to `/private/var`.
-  - `ctags.go`: `FindSymbol` — lazily builds `.tags` via `ctags -R` (skipped if `.tags` already exists) and greps it for exact symbol matches.
+  - `ctags.go`: `FindSymbol` — lazily builds `.tags` via `ctags -R` (skipped if `.tags` already exists) and greps it for exact symbol matches. Falls back to `gosymbols.go`, an uncached `go/ast` index covering Go only, when Universal Ctags cannot run.
   - `search.go`: `SearchText` — `rg -n --max-count=<per-file>`, with the overall match count capped in Go afterwards. Do not try to push the total budget into ripgrep: `-m` and `--max-count` are the same flag and it is per-file, which is why the original `--max-count=2 -m 10` silently enforced nothing.
   - `slice.go`: `ViewSlice` — reads a line range from one file, capped at `max_slice_lines`, output prefixed with `%5d | ` line numbers.
   - `preflight.go`: the canonical tool names (`ToolNames`), the dependency table, and one evaluation of it (`problems`) that both `Preflight` (operator warnings, including the BSD-vs-Universal ctags distinction) and `UnavailableTools` (what the agent may advertise) read from, so the two cannot disagree. Also `RebuildTags`, which backs `/tags`.

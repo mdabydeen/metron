@@ -66,7 +66,8 @@ the table. The tool surface is what makes that instruction enforceable rather th
   optional here — without it the agent cannot see your code at all. Check with
   `curl -s localhost:11434/api/tags | grep tools`.
 - **[ripgrep](https://github.com/BurntSushi/ripgrep)** (`rg`) — required by `search_text`.
-- **[Universal Ctags](https://ctags.io)** — required by `find_symbol`. The BSD `ctags`
+- **[Universal Ctags](https://ctags.io)** — needed by `find_symbol` for languages other than
+  Go, which metron indexes itself. The BSD `ctags`
   shipped with macOS/Xcode does **not** work; it rejects the `--fields=+nK` flag metron
   relies on. Install it with Homebrew and put its binary directory first on `PATH`:
 
@@ -371,7 +372,8 @@ does not close.
 ### Which tools get offered
 
 metron only advertises tools that can actually run. A missing ripgrep withdraws `list_files`
-and `search_text`; a BSD `ctags` withdraws `find_symbol`; running outside a git repository
+and `search_text`; a missing or BSD `ctags` withdraws `find_symbol` unless the project has Go
+source or an existing `.tags`; running outside a git repository
 withdraws `apply_patch`; an empty `allowed_commands` withdraws `run_command`. The two edit
 tools are alternatives, so `edit_format` selects one and withdraws the other.
 `disabled_tools` withdraws whatever you name, and an unknown name there is a startup error
@@ -413,11 +415,13 @@ trees never reach the model's context.
 ### `find_symbol(symbol)`
 
 Answers "where is this defined?" from a ctags index. Builds `.tags` lazily on first use
-(`ctags -R --fields=+nK`, excluding `.git` and `vendor`) and reuses it afterwards, then matches
-the symbol name exactly.
+(`ctags -R`, excluding `.git`, `.metron`, `vendor` and `excluded_paths`) and reuses it
+afterwards. Without Universal Ctags, Go projects use a built-in parser instead, which reads the
+source on each call and writes no index. Names must match exactly, and at most 20 matches
+are returned.
 
 ```
-Greet [func] -> greet.go:3
+Greet [func] -> greet.go:3-5
 Greet [type] -> internal/other/dup.go:9
 ```
 
@@ -666,8 +670,8 @@ and not to retry, it tried once, fell back to `view_slice`, and finished the job
 
 ## Limitations
 
-- No built-in fallback if `rg` or a compatible `ctags` is missing; the affected tools are
-  withheld from the model and the startup check warns you.
+- No built-in fallback if `rg` is missing, or if a compatible `ctags` is missing on a project
+  without Go source; the affected tools are withheld and the startup check warns you.
 - `.tags` is built once and never invalidated automatically — use `/tags`.
 - Trimming history drops the oldest exchanges silently; the model is not told that earlier
   context is gone.
