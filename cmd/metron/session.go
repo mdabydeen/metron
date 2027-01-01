@@ -20,6 +20,8 @@ type conversation interface {
 	Messages() []llm.Message
 	Restore(messages []llm.Message)
 	Report() agent.Report
+	SetPlanMode(on bool)
+	PlanMode() bool
 	SetModel(client agent.Chatter, contextWindow, reservedOutput int)
 }
 

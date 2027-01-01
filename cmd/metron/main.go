@@ -27,6 +27,7 @@ const helpText = `Commands:
   /reset   clear the conversation history (keeps the system prompt)
   /history show how much conversation is being carried
   /model   list the model profiles, or switch with /model NAME
+  /plan    turn plan mode on or off: reading only, no edits or commands
   /undo    reverse the edits from the last request that made any
   /budget  show the per-turn token limit; /budget 8000 sets it, /budget off removes it
   /map     rebuild the repo map, keeping the conversation
@@ -72,6 +73,7 @@ func main() {
 type flags struct {
 	prompt       string
 	setup        bool
+	plan         bool
 	inputJSON    bool
 	yes          bool
 	yesCommands  bool
@@ -100,6 +102,7 @@ func parseFlags(args []string, errOut io.Writer) (f flags, code int, ok bool) {
 	fs.BoolVar(&f.events, "events", false, "with -p, print a JSON line for each tool call and for the result")
 	fs.StringVar(&f.modelProfile, "model-profile", "", "use the named entry from model_profiles")
 	fs.StringVar(&f.worktree, "worktree", "", "work in a separate git worktree with this name, created if needed")
+	fs.BoolVar(&f.plan, "plan", false, "start in plan mode: the model can read but not edit or run commands")
 	fs.BoolVar(&f.setup, "setup", false, "choose a server and model, and save them to your own config")
 	fs.BoolVar(&f.doctor, "doctor", false, "check configuration, dependencies, endpoint and model, then exit")
 	fs.BoolVar(&f.probeTools, "probe-tools", false, "with --doctor, also ask the model to make one test tool call")
@@ -266,6 +269,7 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 		MaxPromptTokens:      cfg.MaxPromptTokens,
 		Env:                  env,
 		DisabledTools:        cfg.DisabledTools,
+		PlanMode:             f.plan,
 		VerificationCommands: cfg.VerificationCommands,
 		MaxRepairAttempts:    cfg.MaxRepairAttempts,
 		MaxRepeatedCalls:     cfg.MaxRepeatedCalls,
@@ -502,7 +506,7 @@ func command(out io.Writer, input string, cfg config.Config, cfgPath string, env
 			budgetCommand(out, strings.TrimSpace(arg), bot)
 			break
 		}
-		if s, ok := bot.(*recorder); ok && s.sessionCommand(out, input) {
+		if s, ok := bot.(*recorder); ok && (s.sessionCommand(out, input) || s.planCommand(out, input)) {
 			break
 		}
 		if strings.HasPrefix(input, "/") {

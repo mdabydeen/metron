@@ -16,6 +16,7 @@ import (
 type fakeConversation struct {
 	fakeStepper
 	messages []llm.Message
+	plan     bool
 }
 
 func (f *fakeConversation) Messages() []llm.Message     { return f.messages }

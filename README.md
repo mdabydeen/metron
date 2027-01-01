@@ -237,6 +237,7 @@ disk only if you [save it](#saving-sessions).
 | `--resume-last` | continue the most recent saved session |
 | `--model-profile NAME` | use a model from `model_profiles` |
 | `--worktree NAME` | work in a separate git worktree, created if needed |
+| `--plan` | start in plan mode: the model can read but not edit or run commands |
 | `--setup` | choose a server and model, and save them to your own config |
 | `--doctor` | check dependencies, Ollama connectivity and model tool support, then exit |
 | `--probe-tools` | with `--doctor`, also ask the model to make one test tool call; nothing is executed |
@@ -253,6 +254,7 @@ disk only if you [save it](#saving-sessions).
 | `/history` | show how many messages and bytes the session is carrying |
 | `/model [NAME]` | list the model profiles, or switch to one in a new conversation |
 | `/stats`, `/clear-stats` | show totals per model, or delete them |
+| `/plan` | turn plan mode on or off |
 | `/undo` | reverse the edits from the last request that made any |
 | `/budget` | show the per-turn token limit; `/budget 8000` sets it, `/budget off` removes it |
 | `/map` | rebuild the repo map, keeping the conversation |
@@ -461,6 +463,15 @@ what the model would otherwise get wrong, such as conventions and where things l
 A repository can ship this file, so treat it like the rest of its code. It can influence what the
 model proposes, but not what metron permits. `system_prompt_extra` is for your own text, and a
 project's `.metron.json` cannot set it.
+
+### Plan mode
+
+`/plan`, or `--plan` at startup, makes a session read-only: the edit tools and `run_command` are
+withdrawn, and the model is told to describe the change instead. Turn it off with `/plan` and the
+conversation carries on, so you can agree on a plan and then ask for it. It overrides `--yes`.
+
+A small model may keep refusing after plan mode ends because it copies its earlier replies. If so,
+`/reset` and ask again.
 
 ### Checking edits
 
