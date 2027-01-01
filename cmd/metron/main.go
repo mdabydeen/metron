@@ -72,6 +72,7 @@ func main() {
 type flags struct {
 	prompt       string
 	setup        bool
+	inputJSON    bool
 	yes          bool
 	yesCommands  bool
 	json         bool
@@ -94,6 +95,7 @@ func parseFlags(args []string, errOut io.Writer) (f flags, code int, ok bool) {
 	fs.StringVar(&f.prompt, "prompt", "", "run one request non-interactively and exit")
 	fs.BoolVar(&f.yes, "yes", false, "apply patches without asking (required by -p to edit files)")
 	fs.BoolVar(&f.yesCommands, "yes-commands", false, "run allowed commands without asking (required by -p to run them)")
+	fs.BoolVar(&f.inputJSON, "input-json", false, "like -p, but read the request from stdin as JSON, for editors")
 	fs.BoolVar(&f.json, "json", false, "with -p, print one JSON object instead of the answer")
 	fs.BoolVar(&f.events, "events", false, "with -p, print a JSON line for each tool call and for the result")
 	fs.StringVar(&f.modelProfile, "model-profile", "", "use the named entry from model_profiles")
@@ -114,7 +116,11 @@ func parseFlags(args []string, errOut io.Writer) (f flags, code int, ok bool) {
 		}
 		return f, 2, false
 	}
-	if (f.json || f.events) && f.prompt == "" {
+	if f.inputJSON && f.prompt != "" {
+		fmt.Fprintln(errOut, "use -p or --input-json, not both")
+		return f, 2, false
+	}
+	if (f.json || f.events) && f.prompt == "" && !f.inputJSON {
 		fmt.Fprintln(errOut, "--json and --events need -p")
 		return f, 2, false
 	}
@@ -143,6 +149,16 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 			return 1
 		}
 		return 0
+	}
+
+	var fromEditor editorRequest
+	if f.inputJSON {
+		var err error
+		if fromEditor, err = readEditorRequest(in); err != nil {
+			fmt.Fprintf(errOut, "--input-json: %v\n", err)
+			return 2
+		}
+		f.prompt = fromEditor.Task // completed below, once paths can be checked
 	}
 
 	// Resolve the project once and use it for both configuration and tools.
@@ -208,6 +224,12 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 	env.Allowed = tools.ParseAllowlist(cfg.AllowedCommands)
 	env.EditFormat = cfg.EditFormat
 	env.ExcludedPaths = cfg.ExcludedPaths
+	if f.inputJSON {
+		if f.prompt, err = fromEditor.prompt(env); err != nil {
+			fmt.Fprintf(errOut, "--input-json: %v\n", err)
+			return 2
+		}
+	}
 	if f.doctor {
 		code := runDoctor(context.Background(), out, errOut, cfg, path, res.Warnings, env, client)
 		if code == 0 && f.probeTools {
