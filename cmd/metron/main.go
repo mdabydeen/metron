@@ -246,6 +246,7 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 		DisabledTools:        cfg.DisabledTools,
 		VerificationCommands: cfg.VerificationCommands,
 		MaxRepairAttempts:    cfg.MaxRepairAttempts,
+		MaxRepeatedCalls:     cfg.MaxRepeatedCalls,
 		Progress:             out,
 	}
 	if f.prompt != "" {
