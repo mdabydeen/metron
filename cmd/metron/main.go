@@ -227,6 +227,7 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 	env.Allowed = tools.ParseAllowlist(cfg.AllowedCommands)
 	env.EditFormat = cfg.EditFormat
 	env.ExcludedPaths = cfg.ExcludedPaths
+	env.Hook = cfg.PreToolHook
 	if f.inputJSON {
 		if f.prompt, err = fromEditor.prompt(env); err != nil {
 			fmt.Fprintf(errOut, "--input-json: %v\n", err)

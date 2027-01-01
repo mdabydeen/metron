@@ -105,6 +105,10 @@ type Config struct {
 	// a decision an operator makes rather than one they forget to unmake.
 	AllowedCommands []string `json:"allowed_commands"`
 
+	// PreToolHook is a program and its arguments, run before every tool call. It
+	// can block the call. It always comes from the operator's own file.
+	PreToolHook []string `json:"pre_tool_hook"`
+
 	// VerificationCommands run after a request that changed files. Each must be
 	// covered by AllowedCommands. When one fails the model gets up to
 	// MaxRepairAttempts tries at fixing it.
@@ -175,6 +179,7 @@ func Defaults() Config {
 		ModelProfiles:         map[string]ModelProfile{},
 		AllowedCommands:       []string{},
 		VerificationCommands:  []string{},
+		PreToolHook:           []string{},
 		MaxRepairAttempts:     1,
 		MaxRepeatedCalls:      3,
 		ExcludedPaths:         pathpolicy.Defaults(),
@@ -323,6 +328,14 @@ func LoadFrom(projectRoot string) (Result, error) {
 	// depends on the provider.
 	if result.Source == SourceProject {
 		result.Warnings = applyProjectProvider(&cfg)
+		own, err := operatorHook()
+		if err != nil {
+			return result, err
+		}
+		if len(cfg.PreToolHook) > 0 {
+			result.Warnings = append(result.Warnings, "project .metron.json set pre_tool_hook; ignored -- set it in your own config")
+		}
+		cfg.PreToolHook = own
 	}
 
 	// The environment wins, so a one-off override needs no file edit. These are
@@ -363,6 +376,9 @@ func (c Config) Validate() error {
 		problems = append(problems, "model must not be empty")
 	}
 	problems = append(problems, c.providerProblems()...)
+	if p := c.hookProblem(); p != "" {
+		problems = append(problems, p)
+	}
 	if !slices.Contains(budgetProfiles, c.Profile) {
 		problems = append(problems, fmt.Sprintf("profile must be one of %s (got %q)", strings.Join(budgetProfiles, ", "), c.Profile))
 	}
