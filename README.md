@@ -220,6 +220,7 @@ disk only if you [save it](#saving-sessions).
 | `--resume ID` | continue a saved session |
 | `--resume-last` | continue the most recent saved session |
 | `--doctor` | check dependencies, Ollama connectivity and model tool support, then exit |
+| `--probe-tools` | with `--doctor`, also ask the model to make one test tool call; nothing is executed |
 | `--version` | print the version and exit |
 | `-h` | list the flags |
 

@@ -73,6 +73,7 @@ type flags struct {
 	json        bool
 	events      bool
 	doctor      bool
+	probeTools  bool
 	resume      string
 	resumeLast  bool
 	showVersion bool
@@ -90,6 +91,7 @@ func parseFlags(args []string, errOut io.Writer) (f flags, code int, ok bool) {
 	fs.BoolVar(&f.json, "json", false, "with -p, print one JSON object instead of the answer")
 	fs.BoolVar(&f.events, "events", false, "with -p, print a JSON line for each tool call and for the result")
 	fs.BoolVar(&f.doctor, "doctor", false, "check configuration, dependencies, endpoint and model, then exit")
+	fs.BoolVar(&f.probeTools, "probe-tools", false, "with --doctor, also ask the model to make one test tool call")
 	fs.StringVar(&f.resume, "resume", "", "continue the saved session with this id")
 	fs.BoolVar(&f.resumeLast, "resume-last", false, "continue the most recent saved session")
 	fs.BoolVar(&f.showVersion, "version", false, "print the version and exit")
@@ -105,6 +107,10 @@ func parseFlags(args []string, errOut io.Writer) (f flags, code int, ok bool) {
 	}
 	if (f.json || f.events) && f.prompt == "" {
 		fmt.Fprintln(errOut, "--json and --events need -p")
+		return f, 2, false
+	}
+	if f.probeTools && !f.doctor {
+		fmt.Fprintln(errOut, "--probe-tools needs --doctor")
 		return f, 2, false
 	}
 	return f, 0, true
@@ -147,7 +153,7 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 	}
 	// One-shot mode wants exactly one clean answer on stdout, so it never
 	// streams; there is no reader watching it arrive.
-	streamed := cfg.Stream && f.prompt == ""
+	streamed := cfg.Stream && f.prompt == "" && !f.doctor
 	if streamed {
 		clientOpts.Sink = out
 	} else {
@@ -178,7 +184,11 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 	env.EditFormat = cfg.EditFormat
 	env.ExcludedPaths = cfg.ExcludedPaths
 	if f.doctor {
-		return runDoctor(context.Background(), out, errOut, cfg, path, res.Warnings, env, client)
+		code := runDoctor(context.Background(), out, errOut, cfg, path, res.Warnings, env, client)
+		if code == 0 && f.probeTools {
+			code = probeToolCall(context.Background(), out, client)
+		}
+		return code
 	}
 	// The local model is what keeps the conversation on the machine. A config
 	// that points elsewhere is a data-exfiltration surface, so say so on stderr:
