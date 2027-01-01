@@ -23,6 +23,7 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
   must match exactly once; no match or several matches is an error, never a guess. You still
   approve a unified diff, and the edit is refused if the file changes while you review it.
   It needs no git. The default stays `diff`, and only the selected edit tool is advertised.
+- `search_text` can be limited to a `path` or `glob`, and can match `literal` text.
 - `find_symbol` works on Go projects without Universal Ctags, using a built-in parser. This
   covers a stock Mac, where the system `ctags` is the wrong kind. Startup says when the
   built-in index is in use, since it covers Go only.

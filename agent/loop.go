@@ -229,6 +229,9 @@ var toolDefs = map[string]llm.Tool{
 				"type": "object",
 				"properties": map[string]any{
 					"pattern": map[string]any{"type": "string"},
+					"path":    map[string]any{"type": "string"},
+					"glob":    map[string]any{"type": "string"},
+					"literal": map[string]any{"type": "boolean"},
 				},
 				"required": []string{"pattern"},
 			},
@@ -381,7 +384,10 @@ func (a *Agent) dispatch(ctx context.Context, call llm.ToolCall) (result string)
 		return res
 	case "search_text":
 		pat, _ := args["pattern"].(string)
-		res, err := a.opts.Env.SearchText(pat)
+		path, _ := args["path"].(string)
+		glob, _ := args["glob"].(string)
+		literal, _ := args["literal"].(bool)
+		res, err := a.opts.Env.SearchText(pat, tools.SearchOptions{Path: path, Glob: glob, Literal: literal})
 		if err != nil {
 			return fmt.Sprintf("Error: %v", err)
 		}

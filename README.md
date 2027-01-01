@@ -428,7 +428,10 @@ Greet [type] -> internal/other/dup.go:9
 
 The index is **not** refreshed automatically. Run `/tags` after a large refactor.
 
-### `search_text(pattern)`
+### `search_text(pattern, path, glob, literal)`
+
+Only `pattern` is required. `path` limits the search to a file or directory, `glob` to matching
+files, and `literal` turns off regular expressions.
 
 A deliberately crippled ripgrep: `rg -n --max-count=<per-file> <pattern> .`, with the overall
 result count capped afterwards. Both caps matter, and only one of them can be delegated:
