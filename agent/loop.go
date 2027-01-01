@@ -24,6 +24,16 @@ type Options struct {
 	// that only cares about the loop can leave it alone.
 	Env tools.Env
 
+	// ContextWindow is the model's context size in tokens, and
+	// ReservedOutputTokens the part of it kept free for the reply. A request
+	// that would not fit sheds old context first. Zero turns this off.
+	ContextWindow        int
+	ReservedOutputTokens int
+
+	// MaxPromptTokens caps the prompt tokens one Step may spend across all its
+	// model calls. Zero means no limit.
+	MaxPromptTokens int
+
 	// RepoMapTokens budgets a structural summary of the project, added to the
 	// start of the conversation. Zero disables it. It is paid for on every
 	// request.
@@ -82,6 +92,11 @@ type Agent struct {
 	// seedCount is how many opening messages are structural rather than
 	// conversational: the system prompt, and the repo map if there is one.
 	seedCount int
+
+	requestStart  int     // index of the message that started the current Step
+	dropped       int     // messages removed from this conversation so far
+	spentTokens   int     // prompt tokens used by the current Step
+	bytesPerToken float64 // calibrated from server counts; zero until the first
 }
 
 // promptOpening and promptClosing bracket the per-tool directives. The contract
@@ -201,6 +216,7 @@ func (a *Agent) AdvertisedTools() (names []string, schemaBytes int) {
 func (a *Agent) Reset() {
 	a.messages = a.seed()
 	a.seedCount = len(a.messages)
+	a.dropped = 0
 }
 
 var toolDefs = map[string]llm.Tool{
@@ -319,15 +335,27 @@ var toolDefs = map[string]llm.Tool{
 }
 
 func (a *Agent) Step(ctx context.Context, userPrompt string) (string, error) {
+	a.requestStart = len(a.messages)
 	a.messages = append(a.messages, llm.Message{Role: "user", Content: userPrompt})
-	a.lastUsage, a.lastCalls = llm.Usage{}, 0
+	a.lastUsage, a.lastCalls, a.spentTokens = llm.Usage{}, 0, 0
+	// Deferred so a turn that fails does not leave its slices in the history.
+	defer a.compactContext()
 
 	// Execution loop
 	for turns := 0; turns < a.opts.MaxTurns; turns++ {
+		if err := a.makeRoom(); err != nil {
+			return "", err
+		}
+		size, cost := a.requestBytes(), a.estimateTokens()
 		resp, err := a.client.Chat(ctx, a.messages, a.schemas)
 		if err != nil {
 			return "", err
 		}
+		if resp.Usage.PromptTokens > 0 {
+			cost = resp.Usage.PromptTokens
+		}
+		a.spentTokens += cost
+		a.calibrate(size, resp.Usage.PromptTokens)
 
 		a.lastUsage.Add(resp.Usage)
 		a.messages = append(a.messages, resp.Message)
@@ -337,10 +365,8 @@ func (a *Agent) Step(ctx context.Context, userPrompt string) (string, error) {
 			// a reasoning model can spend all of num_predict thinking. Reporting
 			// it lets the operator see the cause instead of a blank reply.
 			if resp.Truncated && resp.Content == "" {
-				a.compactContext()
 				return "", errTruncated
 			}
-			a.compactContext()
 			return resp.Content, nil
 		}
 
@@ -477,43 +503,6 @@ func (a *Agent) progress() io.Writer {
 		return io.Discard
 	}
 	return a.opts.Progress
-}
-
-// compactContext purges large raw file slices from history once a turn finishes,
-// then trims the history to its message budget.
-func (a *Agent) compactContext() {
-	for i := range a.messages {
-		if a.messages[i].Role == "tool" && len(a.messages[i].Content) > a.opts.CompactThreshold {
-			if strings.Contains(a.messages[i].Content, " | ") {
-				a.messages[i].Content = "[File slice redacted after turn completion]"
-			}
-		}
-	}
-	a.trimHistory()
-}
-
-// trimHistory drops the oldest exchanges once history exceeds its budget.
-// Redaction bounds how large any single message gets but not how many there
-// are, so without this a long session still grows without limit.
-//
-// The system prompt is always kept, and trimming never leaves a leading tool
-// result: a tool message that outlived the assistant call it answers is a
-// dangling reference the model cannot interpret.
-func (a *Agent) trimHistory() {
-	budget := a.opts.MaxHistoryMessages
-	if budget <= 0 || len(a.messages) == 0 {
-		return
-	}
-	keep := a.seedLen()
-	body := a.messages[keep:]
-	if len(body) <= budget {
-		return
-	}
-	body = body[len(body)-budget:]
-	for len(body) > 0 && body[0].Role == "tool" {
-		body = body[1:]
-	}
-	a.messages = append(a.messages[:keep:keep], body...)
 }
 
 // LastUsage reports what the most recent Step cost: tokens across every model

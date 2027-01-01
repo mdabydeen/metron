@@ -32,9 +32,14 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 - `repo_map_tokens` gives the model a map of the project at the start of a session: the files
   with the most recent commits first, with their Go symbols. Excluded files are left out, and
   `/map` rebuilds it. Off by default, since it is paid for on every request.
+- `max_prompt_tokens` limits the prompt tokens one turn may spend, and `/budget` shows or
+  changes it. Off by default.
 
 ### Changed
 
+- A request that would not fit `num_ctx` now drops old context first, and stops with an error if
+  it still does not fit. Before, the server could cut the prompt without saying so.
+- The model is told when earlier messages were dropped, and which file slices were redacted.
 - `max_tool_output_bytes` (default 8000) caps every tool result, and `search_text` clips long
   lines. A 120-line slice of wide lines can now be cut in the middle.
 - `view_slice` results start with the file and range, and say so when the range is past the end

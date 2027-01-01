@@ -216,6 +216,7 @@ written to disk.
 | `/config` | print the effective settings and which file they came from |
 | `/reset` | clear the conversation history, keeping the system prompt |
 | `/history` | show how many messages and bytes the session is carrying |
+| `/budget` | show the per-turn token limit; `/budget 8000` sets it, `/budget off` removes it |
 | `/map` | rebuild the repo map, keeping the conversation |
 | `/tags` | rebuild the ctags index — do this after a big refactor |
 | `/exit` | quit (also `exit`, `quit`, `/quit`, or Ctrl-D) |
@@ -279,6 +280,7 @@ cp metron.example.json .metron.json
 | `max_turns` | `10` | model round-trips allowed in one user turn |
 | `compact_threshold_bytes` | `400` | tool output above this size is purged after the turn |
 | `max_history_messages` | `60` | messages kept after a turn, excluding the system prompt and repo map |
+| `max_prompt_tokens` | `0` | prompt tokens one turn may spend across all its model calls; `0` means no limit |
 | `repo_map_tokens` | `0` | approximate tokens for a project map sent with every request; `0` turns it off |
 | `max_tool_output_bytes` | `8000` | most any one tool result may add to the context; the middle is cut first |
 | `max_slice_lines` | `120` | widest span `view_slice` will read |
@@ -564,17 +566,22 @@ losing room rather than merely using it. `/history` shows what the session is ca
 
 ### Context compaction
 
-`compactContext` runs once per completed `Step`, after the model has given its final
-non-tool-call answer. Any `tool` message longer than `compact_threshold_bytes` that contains
+`compactContext` runs once per `Step`, when the turn ends. Any `tool` message longer than `compact_threshold_bytes` that contains
 the `view_slice` delimiter (`" | "`) is replaced with:
 
 ```
-[File slice redacted after turn completion]
+[greet.go:1-80 redacted to save context]
 ```
 
 The model still saw the full slice while it was working; it just does not carry it into the
 next user turn. `search_text` and `find_symbol` output is left alone — it is already bounded
 and small.
+
+The same thing happens mid-turn when the next request would not fit `num_ctx`, or would pass
+`max_prompt_tokens`. metron first redacts slices the model has already used, then drops the
+conversation before the current request. If it still does not fit, the turn stops with an error.
+Sizes are estimates, corrected by the counts the server reports. Room for the reply
+(`max_output_tokens`, at most half of `num_ctx`) is kept free.
 
 ### Adding a tool
 
@@ -680,8 +687,6 @@ and not to retry, it tried once, fell back to `view_slice`, and finished the job
 - No built-in fallback if `rg` is missing, or if a compatible `ctags` is missing on a project
   without Go source; the affected tools are withheld and the startup check warns you.
 - `.tags` is built once and never invalidated automatically — use `/tags`.
-- Trimming history drops the oldest exchanges silently; the model is not told that earlier
-  context is gone.
 - Conversation history is lost when you exit.
 - Command execution must be explicitly allowlisted, so the default configuration cannot run
   tests after an edit.
