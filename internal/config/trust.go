@@ -39,6 +39,10 @@ func applyProjectPolicy(cfg *Config, source Source) []string {
 			cfg.AutoApprovePatches = false
 			warnings = append(warnings, "project .metron.json requested auto_approve_patches; ignored -- a project file may not skip patch approval")
 		}
+		if cfg.AutoApproveCommands {
+			cfg.AutoApproveCommands = false
+			warnings = append(warnings, "project .metron.json requested auto_approve_commands; ignored -- a project file may not skip command approval")
+		}
 		if len(cfg.AllowedCommands) > 0 {
 			if optInProjectCommands() {
 				warnings = append(warnings, "project .metron.json grants allowed_commands; you opted in with METRON_ALLOW_PROJECT_COMMANDS")
@@ -77,6 +81,9 @@ func applyProjectPolicy(cfg *Config, source Source) []string {
 	// What actually took effect, from any source, is still worth naming.
 	if cfg.AutoApprovePatches {
 		warnings = append(warnings, "auto_approve_patches is enabled: patches apply without approval")
+	}
+	if cfg.AutoApproveCommands {
+		warnings = append(warnings, "auto_approve_commands is enabled: allowed commands run without approval")
 	}
 	if len(cfg.AllowedCommands) > 0 {
 		warnings = append(warnings, fmt.Sprintf("allowed_commands is non-empty: the model may run %d command prefix(es)", len(cfg.AllowedCommands)))

@@ -42,5 +42,6 @@
   "session_max_count": 50,
   "session_max_age_days": 30,
 
-  "auto_approve_patches": false
+  "auto_approve_patches": false,
+  "auto_approve_commands": false
 }
