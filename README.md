@@ -233,6 +233,17 @@ whatever tools the model asks for (echoing `[executing: <tool>]` as it goes), an
 final answer. Conversation history persists across turns within a session, and is written to
 disk only if you [save it](#saving-sessions).
 
+To send several lines as one request, such as pasted code, start and end with three quotes:
+
+```
+metron > """
+... Explain this error:
+... a.go:4:2: declared and not used: x
+... """
+```
+
+Without them, each pasted line is sent as its own request.
+
 ### Flags
 
 | Flag | Effect |

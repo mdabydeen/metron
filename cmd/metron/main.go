@@ -39,7 +39,9 @@ const helpText = `Commands:
   /tags    rebuild the ctags symbol index for the current directory
   /exit    quit (also: /quit, exit, quit, Ctrl-D)
 
-Anything else is sent to the model. It can only see your code through
+Anything else is sent to the model. For several lines, start and end with """.
+
+The model can only see your code through
 list_files, find_symbol, search_text and view_slice, and can only change it through
 apply_patch, which shows you the diff and waits for your approval.
 
@@ -376,14 +378,16 @@ func run(ctx context.Context, scanner *bufio.Scanner, out io.Writer, cfg config.
 
 	for {
 		fmt.Fprint(out, "\n\033[1;32mmetron > \033[0m")
-		if !scanner.Scan() {
+		input, block, ok := readInput(scanner, out)
+		if !ok {
 			return
 		}
-		input := strings.TrimSpace(scanner.Text())
 		if input == "" {
 			continue
 		}
-		if prompt, ok, err := customCommand(env.Root, input); err != nil {
+		if block {
+			// Sent as it is, even if it starts with a slash.
+		} else if prompt, ok, err := customCommand(env.Root, input); err != nil {
 			fmt.Fprintf(out, "\033[31mError: %v\033[0m\n", err)
 			continue
 		} else if ok {
