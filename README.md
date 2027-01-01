@@ -220,6 +220,7 @@ disk only if you [save it](#saving-sessions).
 | `--resume ID` | continue a saved session |
 | `--resume-last` | continue the most recent saved session |
 | `--model-profile NAME` | use a model from `model_profiles` |
+| `--worktree NAME` | work in a separate git worktree, created if needed |
 | `--doctor` | check dependencies, Ollama connectivity and model tool support, then exit |
 | `--probe-tools` | with `--doctor`, also ask the model to make one test tool call; nothing is executed |
 | `--version` | print the version and exit |
@@ -454,6 +455,21 @@ approval like any other command. A check you decline is skipped.
 from before it. Repeat it to go further back, up to 10 requests. If a file has changed since, or
 changed outside metron during the request, nothing is undone. It covers `apply_patch` and
 `edit_file`, not files changed by `run_command`, and it is forgotten when metron exits.
+
+### Working in a separate worktree
+
+`metron --worktree fix-login` keeps the model's edits out of your checkout. It works in
+`.metron/worktrees/fix-login`, a git worktree on branch `metron/fix-login` that starts from your
+last commit, so uncommitted changes are not in it. Use the same name to return to it. metron never
+commits, merges or deletes it; when you are done:
+
+```bash
+git -C .metron/worktrees/fix-login diff          # review, then commit there
+git merge metron/fix-login                       # bring the commits over
+git worktree remove .metron/worktrees/fix-login  # clean up
+```
+
+It separates files, not permissions: an allowed command can still reach outside it.
 
 ### Saving sessions
 

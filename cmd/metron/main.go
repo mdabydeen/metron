@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -75,6 +76,7 @@ type flags struct {
 	json         bool
 	events       bool
 	modelProfile string
+	worktree     string
 	doctor       bool
 	probeTools   bool
 	resume       string
@@ -94,6 +96,7 @@ func parseFlags(args []string, errOut io.Writer) (f flags, code int, ok bool) {
 	fs.BoolVar(&f.json, "json", false, "with -p, print one JSON object instead of the answer")
 	fs.BoolVar(&f.events, "events", false, "with -p, print a JSON line for each tool call and for the result")
 	fs.StringVar(&f.modelProfile, "model-profile", "", "use the named entry from model_profiles")
+	fs.StringVar(&f.worktree, "worktree", "", "work in a separate git worktree with this name, created if needed")
 	fs.BoolVar(&f.doctor, "doctor", false, "check configuration, dependencies, endpoint and model, then exit")
 	fs.BoolVar(&f.probeTools, "probe-tools", false, "with --doctor, also ask the model to make one test tool call")
 	fs.StringVar(&f.resume, "resume", "", "continue the saved session with this id")
@@ -143,6 +146,19 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 	}
 	cfg := res.Config
 	path := res.Path
+	// After the config is read, so an uncommitted .metron.json still applies.
+	if f.worktree != "" {
+		dir, branch, err := openWorktree(projectRoot, f.worktree)
+		if err != nil {
+			fmt.Fprintf(errOut, "\033[31mworktree: %v\033[0m\n", err)
+			return 1
+		}
+		projectRoot = dir
+		// The symbol index is untracked, and git will not remove a worktree that
+		// has untracked files.
+		defer func() { _ = os.Remove(filepath.Join(dir, ".tags")) }()
+		fmt.Fprintf(errOut, "working in %s on branch %s\n", dir, branch)
+	}
 
 	if f.modelProfile != "" {
 		if cfg, err = cfg.WithModelProfile(f.modelProfile); err != nil {
