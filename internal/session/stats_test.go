@@ -153,3 +153,13 @@ func TestRecordRunReportsFailures(t *testing.T) {
 		})
 	}
 }
+
+func TestPrepareHidesTheStateDirectoryFromGit(t *testing.T) {
+	root := t.TempDir()
+	if err := Prepare(root); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(root, Dir, ".gitignore")); err != nil || string(b) != "*\n" {
+		t.Fatalf(".gitignore = %q, %v", b, err)
+	}
+}

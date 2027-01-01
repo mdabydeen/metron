@@ -87,6 +87,9 @@ func (s Store) ensureDir() error {
 	return root.Close()
 }
 
+// Prepare creates metron's state directory in root, hidden from git.
+func Prepare(root string) error { return Store{Root: root}.ensureDir() }
+
 // Save writes the whole transcript, replacing any previous copy.
 //
 // Rewriting rather than appending is what keeps the file consistent with the
