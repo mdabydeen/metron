@@ -13,10 +13,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mdabydeen/metron/internal/agent"
+	"github.com/mdabydeen/metron/agent"
 	"github.com/mdabydeen/metron/internal/config"
-	"github.com/mdabydeen/metron/internal/ollama"
-	"github.com/mdabydeen/metron/internal/tools"
+	"github.com/mdabydeen/metron/llm"
+	"github.com/mdabydeen/metron/ollama"
+	"github.com/mdabydeen/metron/tools"
 )
 
 const helpText = `Commands:
@@ -38,7 +39,7 @@ type stepper interface {
 	Step(ctx context.Context, userPrompt string) (string, error)
 	Reset()
 	HistorySize() (messages, bytes int)
-	LastUsage() (ollama.Usage, int)
+	LastUsage() (llm.Usage, int)
 	AdvertisedTools() (names []string, schemaBytes int)
 }
 
@@ -110,7 +111,7 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 
 	// Validate has already accepted cfg.Think, so the error cannot occur here.
 	think, _ := config.ThinkSetting(cfg.Think)
-	clientOpts := ollama.Options{
+	clientOpts := llm.Options{
 		Temperature:     cfg.Temperature,
 		TopP:            cfg.TopP,
 		NumCtx:          cfg.NumCtx,
@@ -194,7 +195,7 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 }
 
 type modelProber interface {
-	Probe(context.Context) (ollama.ModelInfo, error)
+	Probe(context.Context) (llm.ModelInfo, error)
 }
 
 // runDoctor checks everything needed for a useful first run without loading a

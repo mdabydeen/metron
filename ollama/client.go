@@ -9,38 +9,16 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 	"time"
+
+	"github.com/mdabydeen/metron/llm"
 )
-
-type ToolCall struct {
-	Function struct {
-		Name      string         `json:"name"`
-		Arguments map[string]any `json:"arguments"`
-	} `json:"function"`
-}
-
-type Message struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
-	// ToolName identifies which tool a role:"tool" message answers. Without it
-	// a reply carrying several tool calls comes back as N anonymous results in
-	// arrival order, leaving the model to guess the pairing -- exactly the
-	// guessing the system prompt forbids.
-	ToolName  string     `json:"tool_name,omitempty"`
-	ToolCalls []ToolCall `json:"tool_calls,omitempty"`
-}
-
-type Tool struct {
-	Type     string `json:"type"`
-	Function any    `json:"function"`
-}
 
 type ChatRequest struct {
 	Model    string         `json:"model"`
-	Messages []Message      `json:"messages"`
-	Tools    []Tool         `json:"tools,omitempty"`
+	Messages []llm.Message  `json:"messages"`
+	Tools    []llm.Tool     `json:"tools,omitempty"`
 	Stream   bool           `json:"stream"`
 	Options  map[string]any `json:"options,omitempty"`
 	// Think is omitted unless the operator set it. Reasoning models think by
@@ -50,9 +28,9 @@ type ChatRequest struct {
 }
 
 type ChatResponse struct {
-	Message Message `json:"message"`
-	Done    bool    `json:"done"`
-	Error   string  `json:"error,omitempty"`
+	Message llm.Message `json:"message"`
+	Done    bool        `json:"done"`
+	Error   string      `json:"error,omitempty"`
 	// Ollama reports what the exchange actually cost. metron's whole premise is
 	// bounding that number, so it is measured rather than discarded.
 	PromptEvalCount int `json:"prompt_eval_count"`
@@ -63,107 +41,43 @@ type ChatResponse struct {
 	DoneReason string `json:"done_reason"`
 }
 
-// Usage is the token cost of one model call.
-type Usage struct {
-	PromptTokens int // tokens the request occupied, history included
-	GenTokens    int // tokens the model produced
-}
-
-// Add accumulates the cost of another call.
-func (u *Usage) Add(other Usage) {
-	u.PromptTokens += other.PromptTokens
-	u.GenTokens += other.GenTokens
-}
-
-// Reply pairs the model's message with what it cost to obtain.
-type Reply struct {
-	Message
-	Usage Usage
-	// Truncated reports that generation stopped at the output budget rather
-	// than at the end of the reply.
-	Truncated bool
-}
-
-// Options carries the per-request generation settings, the idle timeout and
-// where streamed content is echoed.
-type Options struct {
-	Temperature     float64
-	TopP            float64
-	NumCtx          int
-	MaxOutputTokens int
-
-	// Timeout bounds silence, not total generation. A total deadline is the
-	// wrong shape for a local model: a big one legitimately spends minutes on a
-	// reply, and cutting it off mid-thought is the failure this avoids.
-	Timeout time.Duration
-
-	// Stream requests incremental output. When false the client waits for the
-	// whole reply, which is what a scripted caller wants.
-	Stream bool
-
-	// Sink receives content as it arrives while streaming. nil discards it --
-	// the assembled reply is returned either way.
-	Sink io.Writer
-
-	// Think is sent as the request's think field when non-nil: false or true
-	// for models that switch reasoning on and off, or a level such as "low" for
-	// models that grade it. nil leaves the choice to the model.
-	Think any
-}
-
-// DefaultOptions matches metron's built-in configuration.
-func DefaultOptions() Options {
-	return Options{Temperature: 0.1, TopP: 0.95, NumCtx: 16384, MaxOutputTokens: 4096, Timeout: 180 * time.Second}
-}
-
 type Client struct {
 	endpoint string
 	model    string
-	opts     Options
+	opts     llm.Options
 	http     *http.Client
-}
-
-// ModelInfo is the small part of Ollama's model metadata that metron needs to
-// decide whether a configured model can drive tools.
-type ModelInfo struct {
-	Capabilities []string `json:"capabilities"`
 }
 
 // Probe verifies that the configured Ollama endpoint is reachable, the model
 // exists, and the server can return its capabilities without running an
 // inference. It powers the CLI's fast, side-effect-free --doctor check.
-func (c *Client) Probe(ctx context.Context) (ModelInfo, error) {
+func (c *Client) Probe(ctx context.Context) (llm.ModelInfo, error) {
 	endpoint, err := showEndpoint(c.endpoint)
 	if err != nil {
-		return ModelInfo{}, err
+		return llm.ModelInfo{}, err
 	}
 	var payload bytes.Buffer
 	_ = json.NewEncoder(&payload).Encode(map[string]string{"model": c.model})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, &payload)
 	if err != nil {
-		return ModelInfo{}, fmt.Errorf("create model probe: %w", err)
+		return llm.ModelInfo{}, fmt.Errorf("create model probe: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return ModelInfo{}, fmt.Errorf("contact Ollama: %w", err)
+		return llm.ModelInfo{}, fmt.Errorf("contact Ollama: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<10))
-		return ModelInfo{}, fmt.Errorf("ollama model check failed (status %d): %s",
+		return llm.ModelInfo{}, fmt.Errorf("ollama model check failed (status %d): %s",
 			resp.StatusCode, strings.TrimSpace(string(body)))
 	}
-	var info ModelInfo
+	var info llm.ModelInfo
 	if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
-		return ModelInfo{}, fmt.Errorf("decode Ollama model details: %w", err)
+		return llm.ModelInfo{}, fmt.Errorf("decode Ollama model details: %w", err)
 	}
 	return info, nil
-}
-
-// Supports reports whether Ollama advertised a named model capability.
-func (m ModelInfo) Supports(capability string) bool {
-	return slices.Contains(m.Capabilities, capability)
 }
 
 func showEndpoint(endpoint string) (string, error) {
@@ -184,9 +98,9 @@ func showEndpoint(endpoint string) (string, error) {
 	return u.String(), nil
 }
 
-func NewClient(endpoint, model string, opts Options) *Client {
+func NewClient(endpoint, model string, opts llm.Options) *Client {
 	if opts.Timeout <= 0 {
-		opts.Timeout = DefaultOptions().Timeout
+		opts.Timeout = llm.DefaultOptions().Timeout
 	}
 	cl := &Client{
 		endpoint: endpoint,
@@ -230,7 +144,7 @@ func checkRedirect(req *http.Request, via []*http.Request) error {
 var errRedirect = errors.New(
 	"redirect refused: it changes the configured host or scheme, or uses a non-http(s) scheme")
 
-func (c *Client) Chat(ctx context.Context, messages []Message, tools []Tool) (*Reply, error) {
+func (c *Client) Chat(ctx context.Context, messages []llm.Message, tools []llm.Tool) (*llm.Reply, error) {
 	if err := validateEndpoint(c.endpoint); err != nil {
 		return nil, err
 	}
@@ -291,7 +205,7 @@ func (c *Client) Chat(ctx context.Context, messages []Message, tools []Tool) (*R
 
 // readStream assembles Ollama's NDJSON chunks into one reply, echoing content
 // to the sink as it arrives and resetting the idle watchdog on every chunk.
-func (c *Client) readStream(body io.Reader, watchdog *time.Timer) (*Reply, error) {
+func (c *Client) readStream(body io.Reader, watchdog *time.Timer) (*llm.Reply, error) {
 	var (
 		assembled ollamaStream
 		dec       = json.NewDecoder(body)
@@ -327,7 +241,7 @@ func (c *Client) readStream(body io.Reader, watchdog *time.Timer) (*Reply, error
 		}
 	}
 
-	return replyFrom(assembled.final, Message{
+	return replyFrom(assembled.final, llm.Message{
 		Role:      assembled.role,
 		Content:   assembled.content.String(),
 		ToolCalls: assembled.toolCalls,
@@ -338,14 +252,14 @@ func (c *Client) readStream(body io.Reader, watchdog *time.Timer) (*Reply, error
 type ollamaStream struct {
 	role      string
 	content   strings.Builder
-	toolCalls []ToolCall
+	toolCalls []llm.ToolCall
 	final     ChatResponse
 }
 
-func replyFrom(resp ChatResponse, msg Message) *Reply {
-	return &Reply{
+func replyFrom(resp ChatResponse, msg llm.Message) *llm.Reply {
+	return &llm.Reply{
 		Message: msg,
-		Usage: Usage{
+		Usage: llm.Usage{
 			PromptTokens: resp.PromptEvalCount,
 			GenTokens:    resp.EvalCount,
 		},

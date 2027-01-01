@@ -13,7 +13,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mdabydeen/metron/internal/tools"
+	"github.com/mdabydeen/metron/tools"
 )
 
 // Config is the full set of tunable settings. Every field maps to a value that

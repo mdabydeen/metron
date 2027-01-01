@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/mdabydeen/metron/llm"
 )
 
 func TestChatSendsThinkOnlyWhenConfigured(t *testing.T) {
@@ -14,20 +16,20 @@ func TestChatSendsThinkOnlyWhenConfigured(t *testing.T) {
 		var body map[string]any
 		json.NewDecoder(r.Body).Decode(&body)
 		bodies = append(bodies, body)
-		json.NewEncoder(w).Encode(ChatResponse{Message: Message{Role: "assistant"}})
+		json.NewEncoder(w).Encode(ChatResponse{Message: llm.Message{Role: "assistant"}})
 	}))
 	defer srv.Close()
 
-	unset := DefaultOptions()
+	unset := llm.DefaultOptions()
 	if _, err := NewClient(srv.URL, "m", unset).Chat(context.Background(), nil, nil); err != nil {
 		t.Fatalf("Chat() error = %v", err)
 	}
-	set := DefaultOptions()
+	set := llm.DefaultOptions()
 	set.Think = "medium"
 	if _, err := NewClient(srv.URL, "m", set).Chat(context.Background(), nil, nil); err != nil {
 		t.Fatalf("Chat() error = %v", err)
 	}
-	off := DefaultOptions()
+	off := llm.DefaultOptions()
 	off.Think = false
 	if _, err := NewClient(srv.URL, "m", off).Chat(context.Background(), nil, nil); err != nil {
 		t.Fatalf("Chat() error = %v", err)
@@ -51,7 +53,7 @@ func TestChatReportsTruncatedReplies(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	got, err := NewClient(srv.URL, "m", DefaultOptions()).Chat(context.Background(), nil, nil)
+	got, err := NewClient(srv.URL, "m", llm.DefaultOptions()).Chat(context.Background(), nil, nil)
 	if err != nil {
 		t.Fatalf("Chat() error = %v", err)
 	}
@@ -67,7 +69,7 @@ func TestChatStreamReportsTruncationFromTheFinalChunk(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	opts := DefaultOptions()
+	opts := llm.DefaultOptions()
 	opts.Stream = true
 	got, err := NewClient(srv.URL, "m", opts).Chat(context.Background(), nil, nil)
 	if err != nil {

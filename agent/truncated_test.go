@@ -5,14 +5,14 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/mdabydeen/metron/internal/ollama"
+	"github.com/mdabydeen/metron/llm"
 )
 
 // truncatedChatter always stops at the output budget with nothing to show.
 type truncatedChatter struct{}
 
-func (truncatedChatter) Chat(context.Context, []ollama.Message, []ollama.Tool) (*ollama.Reply, error) {
-	return &ollama.Reply{Message: ollama.Message{Role: "assistant"}, Truncated: true}, nil
+func (truncatedChatter) Chat(context.Context, []llm.Message, []llm.Tool) (*llm.Reply, error) {
+	return &llm.Reply{Message: llm.Message{Role: "assistant"}, Truncated: true}, nil
 }
 
 func TestStepReportsATruncatedReplyInsteadOfAnEmptyAnswer(t *testing.T) {

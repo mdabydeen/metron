@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/mdabydeen/metron/internal/ollama"
-	"github.com/mdabydeen/metron/internal/tools"
+	"github.com/mdabydeen/metron/llm"
+	"github.com/mdabydeen/metron/tools"
 )
 
 // Options bounds the agent loop and carries the environment the tools run in.
@@ -57,21 +57,21 @@ func DefaultOptions() Options {
 // Chatter is the subset of *ollama.Client that the agent depends on.
 // It exists so the loop can be exercised without a live Ollama server.
 type Chatter interface {
-	Chat(ctx context.Context, messages []ollama.Message, tools []ollama.Tool) (*ollama.Reply, error)
+	Chat(ctx context.Context, messages []llm.Message, tools []llm.Tool) (*llm.Reply, error)
 }
 
 type Agent struct {
 	client    Chatter
 	opts      Options
-	messages  []ollama.Message
-	lastUsage ollama.Usage
+	messages  []llm.Message
+	lastUsage llm.Usage
 	lastCalls int
 
 	// advertised is the tool set sent with every request, fixed when the agent
 	// is built. Schemas are paid for on every model call, so a tool that cannot
 	// run here is left out rather than offered and refused.
 	advertised  []string
-	schemas     []ollama.Tool
+	schemas     []llm.Tool
 	unavailable map[string]string
 }
 
@@ -120,7 +120,7 @@ func New(client Chatter, opts Options) *Agent {
 	opts.Env = opts.Env.Rooted()
 	unavailable := opts.Env.UnavailableTools()
 	advertised := advertise(unavailable, opts.DisabledTools)
-	schemas := make([]ollama.Tool, 0, len(advertised))
+	schemas := make([]llm.Tool, 0, len(advertised))
 	for _, name := range advertised {
 		schemas = append(schemas, describeTool(name, opts.Env))
 	}
@@ -130,7 +130,7 @@ func New(client Chatter, opts Options) *Agent {
 		advertised:  advertised,
 		schemas:     schemas,
 		unavailable: unavailable,
-		messages:    []ollama.Message{{Role: "system", Content: systemPrompt(advertised)}},
+		messages:    []llm.Message{{Role: "system", Content: systemPrompt(advertised)}},
 	}
 }
 
@@ -138,7 +138,7 @@ func New(client Chatter, opts Options) *Agent {
 // static description is not enough. run_command is the case that matters: a
 // model told only that "permitted commands" exist will guess, and every guess
 // costs a turn, so the allowlist itself goes into the description.
-func describeTool(name string, env tools.Env) ollama.Tool {
+func describeTool(name string, env tools.Env) llm.Tool {
 	def := toolDefs[name]
 	if name != tools.ToolRunCommand {
 		return def
@@ -188,10 +188,10 @@ func (a *Agent) AdvertisedTools() (names []string, schemaBytes int) {
 // History is otherwise unbounded, so this is how an operator reclaims the
 // context window without restarting the process.
 func (a *Agent) Reset() {
-	a.messages = []ollama.Message{{Role: "system", Content: systemPrompt(a.advertised)}}
+	a.messages = []llm.Message{{Role: "system", Content: systemPrompt(a.advertised)}}
 }
 
-var toolDefs = map[string]ollama.Tool{
+var toolDefs = map[string]llm.Tool{
 	tools.ToolListFiles: {
 		Type: "function",
 		Function: map[string]any{
@@ -282,8 +282,8 @@ var toolDefs = map[string]ollama.Tool{
 }
 
 func (a *Agent) Step(ctx context.Context, userPrompt string) (string, error) {
-	a.messages = append(a.messages, ollama.Message{Role: "user", Content: userPrompt})
-	a.lastUsage, a.lastCalls = ollama.Usage{}, 0
+	a.messages = append(a.messages, llm.Message{Role: "user", Content: userPrompt})
+	a.lastUsage, a.lastCalls = llm.Usage{}, 0
 
 	// Execution loop
 	for turns := 0; turns < a.opts.MaxTurns; turns++ {
@@ -310,7 +310,7 @@ func (a *Agent) Step(ctx context.Context, userPrompt string) (string, error) {
 		a.lastCalls += len(resp.ToolCalls)
 		for _, call := range resp.ToolCalls {
 			out := a.dispatch(ctx, call)
-			a.messages = append(a.messages, ollama.Message{
+			a.messages = append(a.messages, llm.Message{
 				Role:     "tool",
 				ToolName: call.Function.Name,
 				Content:  out,
@@ -326,7 +326,7 @@ func (a *Agent) Step(ctx context.Context, userPrompt string) (string, error) {
 var errTruncated = errors.New("model ran out of output tokens before answering: " +
 	"raise max_output_tokens, or lower or turn off think")
 
-func (a *Agent) dispatch(ctx context.Context, call ollama.ToolCall) string {
+func (a *Agent) dispatch(ctx context.Context, call llm.ToolCall) string {
 	name := call.Function.Name
 	args := call.Function.Arguments
 
@@ -464,7 +464,7 @@ func (a *Agent) trimHistory() {
 // LastUsage reports what the most recent Step cost: tokens across every model
 // call it made, and how many tools it ran. A budget nobody can see is a budget
 // nobody keeps.
-func (a *Agent) LastUsage() (ollama.Usage, int) {
+func (a *Agent) LastUsage() (llm.Usage, int) {
 	return a.lastUsage, a.lastCalls
 }
 
