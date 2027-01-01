@@ -134,6 +134,9 @@ approval prompt, and does not claim to.
   turned into a network call, a non-loopback target is announced on stderr so a
   config that ships the conversation away is not a silent one, and any redirect the
   endpoint issues must retain the original host and scheme.
+- Conversations are saved only if you turn on `save_sessions` or use `/save`. They go to
+  `.metron/sessions` in the project, readable only by you and ignored by git, but not encrypted.
+  They hold what you and the model wrote, without tool results.
 - No credentials are stored. The only one read is the environment variable you name in
   `api_key_env`, which is sent only to your endpoint and removed from error messages.
 - No shell. External binaries (`rg`, `ctags`, `git`) are invoked with an explicit argument
