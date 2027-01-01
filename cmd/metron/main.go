@@ -69,6 +69,7 @@ func main() {
 type flags struct {
 	prompt      string
 	yes         bool
+	yesCommands bool
 	json        bool
 	events      bool
 	doctor      bool
@@ -85,6 +86,7 @@ func parseFlags(args []string, errOut io.Writer) (f flags, code int, ok bool) {
 	fs.StringVar(&f.prompt, "p", "", "run one request non-interactively and exit")
 	fs.StringVar(&f.prompt, "prompt", "", "run one request non-interactively and exit")
 	fs.BoolVar(&f.yes, "yes", false, "apply patches without asking (required by -p to edit files)")
+	fs.BoolVar(&f.yesCommands, "yes-commands", false, "run allowed commands without asking (required by -p to run them)")
 	fs.BoolVar(&f.json, "json", false, "with -p, print one JSON object instead of the answer")
 	fs.BoolVar(&f.events, "events", false, "with -p, print a JSON line for each tool call and for the result")
 	fs.BoolVar(&f.doctor, "doctor", false, "check configuration, dependencies, endpoint and model, then exit")
@@ -204,21 +206,7 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 	if f.prompt != "" {
 		opts.Progress = errOut
 	}
-	// The approval decision is ordered so the one-shot contract is absolute:
-	// without --yes and nobody at the keyboard, patches are refused no matter what
-	// the config says. --yes is the only override, and a config may auto-approve
-	// only in the interactive case where an operator is present to be told about it.
-	switch {
-	case f.yes:
-		// nil approver: --yes is the explicit scripted override in any mode.
-	case f.prompt != "":
-		// One-shot without --yes: fail closed rather than block or edit unattended.
-		opts.Approve = func(string, string) bool { return false }
-	case cfg.AutoApprovePatches:
-		// Interactive, config opted in: apply without prompting.
-	default:
-		opts.Approve = func(kind, preview string) bool { return approve(out, scanner, kind, preview) }
-	}
+	opts.Approve = approver(cfg, f, out, scanner)
 	if f.events {
 		opts.OnTool = func(run agent.ToolRun) { emit(out, "tool", run) }
 	}

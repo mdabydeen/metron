@@ -16,6 +16,12 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
   credential files by default, including `.env.*`, so `.env.example` is hidden too. A project
   file cannot change it.
 
+### Changed
+
+- **Breaking:** `--yes` and `auto_approve_patches` no longer let commands run without asking. They
+  were documented as covering patches only. Use `--yes-commands` or `auto_approve_commands` for
+  commands; a project file cannot set the latter.
+
 ### Added
 
 - `edit_file`, an edit format that needs no line numbers, selected with

@@ -115,7 +115,8 @@ type Config struct {
 	SessionMaxAgeDays int  `json:"session_max_age_days"`
 
 	// Safety
-	AutoApprovePatches bool `json:"auto_approve_patches"`
+	AutoApprovePatches  bool `json:"auto_approve_patches"`
+	AutoApproveCommands bool `json:"auto_approve_commands"`
 }
 
 // The values provider accepts.

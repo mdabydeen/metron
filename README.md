@@ -190,8 +190,9 @@ metron -p "which files define Greet?" 2>/dev/null
 ```
 
 There is nobody to answer the approval prompt in this mode, so `apply_patch` fails closed:
-patches are refused unless you pass `--yes`; `auto_approve_patches` never bypasses this
-one-shot safeguard.
+patches are refused unless you pass `--yes`, and commands unless you pass `--yes-commands`. That
+includes `verification_commands`, which are skipped without it. The `auto_approve_*` settings
+never bypass this one-shot safeguard.
 
 `--json` prints one object instead of the answer: `ok`, `answer`, `error`, `files_changed`,
 `tools`, `checks`, `repair_attempts`, `prompt_tokens` and `generated_tokens`. `files_changed`
@@ -213,6 +214,7 @@ disk only if you [save it](#saving-sessions).
 | --- | --- |
 | `-p`, `--prompt` | run one request non-interactively and exit |
 | `--yes` | apply patches without asking (required by `-p` to edit files) |
+| `--yes-commands` | run allowed commands without asking (required by `-p` to run them) |
 | `--json` | with `-p`, print one JSON object instead of the answer |
 | `--events` | with `-p`, print a JSON line for each tool call and for the result |
 | `--resume ID` | continue a saved session |
@@ -247,7 +249,8 @@ Patches are also dry-run through `git apply --check` first and rejected as a who
 not apply cleanly, so a bad patch leaves your files untouched. Even so, **work on a clean branch
 and commit before you start**, so `git diff` shows you exactly what the model did.
 
-Set `auto_approve_patches` to `true` to skip the prompt.
+Set `auto_approve_patches` to `true` to skip the prompt. It does not cover commands, which have
+their own `auto_approve_commands`.
 
 ### Interrupting a reply
 
@@ -304,6 +307,7 @@ cp metron.example.json .metron.json
 | `max_slice_lines` | `120` | widest span `view_slice` will read |
 | `max_line_chars` | `500` | longest single line `view_slice` will emit |
 | `auto_approve_patches` | `false` | apply patches without showing the diff and asking |
+| `auto_approve_commands` | `false` | run allowed commands without asking |
 | `search_max_matches` | `10` | total `search_text` results |
 | `search_max_per_file` | `2` | `search_text` results per file |
 | `list_max_entries` | `60` | paths `list_files` will return |
@@ -432,7 +436,7 @@ kept. Older sessions are deleted after each save.
 
 The per-project `<repository-root>/.metron.json` is untrusted: a repository can ship one,
 and so it could be used to turn metron loose. It may tune budgets and the model, but it
-**cannot** enable `auto_approve_patches`, grant `allowed_commands`, set `verification_commands`, or move the model off
+**cannot** enable `auto_approve_patches` or `auto_approve_commands`, grant `allowed_commands`, set `verification_commands`, or move the model off
 the machine via `provider` or `endpoint`, name an `api_key_env`, or turn on `save_sessions`. A project file that asks for any of these is ignored with a
 warning on stderr at startup and under `--doctor`. To let a specific project's
 `allowed_commands` (or a non-local `endpoint`) through for a run, set
