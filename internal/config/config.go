@@ -133,6 +133,7 @@ type Config struct {
 	// limits bound one saved session and how many are kept, and for how long.
 	SaveSessions      bool `json:"save_sessions"`
 	SaveStats         bool `json:"save_stats"`
+	SaveInputHistory  bool `json:"save_input_history"`
 	SessionMaxBytes   int  `json:"session_max_bytes"`
 	SessionMaxCount   int  `json:"session_max_count"`
 	SessionMaxAgeDays int  `json:"session_max_age_days"`

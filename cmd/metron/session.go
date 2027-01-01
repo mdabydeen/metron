@@ -40,6 +40,7 @@ type recorder struct {
 	warned  bool // a failing save is reported once, not on every turn
 
 	statsWarned bool
+	term        *console // nil if input is not typed at a terminal
 }
 
 func newRecorder(bot conversation, root string, cfg config.Config, errOut io.Writer) *recorder {
@@ -143,6 +144,13 @@ func (r *recorder) sessionCommand(out io.Writer, input string) bool {
 		if err = r.store.ClearRuns(); err == nil {
 			fmt.Fprintln(out, "Statistics cleared.")
 		}
+	case "/clear-input-history":
+		if r.term != nil {
+			r.term.history = nil
+		}
+		if err = r.store.ClearInputs(); err == nil {
+			fmt.Fprintln(out, "Input history cleared.")
+		}
 	case "/sessions":
 		err = r.list(out)
 	case "/delete-session":
@@ -186,4 +194,18 @@ func (r *recorder) list(out io.Writer) error {
 	}
 	fmt.Fprintln(out, "Continue one with: metron --resume <id>")
 	return nil
+}
+
+// useConsole connects the terminal's input history to the store, if it is saved.
+func (r *recorder) useConsole(term *console, save bool) {
+	r.term = term
+	if !save {
+		return
+	}
+	history, err := r.store.Inputs()
+	if err != nil {
+		fmt.Fprintf(r.errOut, "\033[33mwarning: input history not used: %v\033[0m\n", err)
+		return
+	}
+	term.history, term.remember = history, r.store.RecordInput
 }

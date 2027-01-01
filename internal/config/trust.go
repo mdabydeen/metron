@@ -68,6 +68,10 @@ func applyProjectPolicy(cfg *Config, source Source) []string {
 			cfg.SaveStats = false
 			warnings = append(warnings, "project .metron.json requested save_stats; ignored -- set it in your own config")
 		}
+		if cfg.SaveInputHistory {
+			cfg.SaveInputHistory = false
+			warnings = append(warnings, "project .metron.json requested save_input_history; ignored -- set it in your own config")
+		}
 		if cfg.SaveSessions {
 			cfg.SaveSessions = false
 			warnings = append(warnings, "project .metron.json requested save_sessions; ignored -- set it in your own config")

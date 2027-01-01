@@ -172,6 +172,13 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 		}
 	}
 
+	var term *console
+	if f.prompt == "" && !f.doctor {
+		if term = newConsole(in, out, runStty); term != nil {
+			in, out = term, term
+		}
+	}
+
 	// One-shot mode wants exactly one clean answer on stdout, so it never
 	// streams; there is no reader watching it arrive.
 	streamed := cfg.Stream && f.prompt == "" && !f.doctor
@@ -260,6 +267,9 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 		opts.OnTool = func(run agent.ToolRun) { emit(out, "tool", run) }
 	}
 	bot := newRecorder(agent.New(client, opts), env.Root, cfg, errOut)
+	if term != nil {
+		bot.useConsole(term, cfg.SaveInputHistory)
+	}
 	// One-shot mode keeps stdout for the answer alone.
 	notices := out
 	if f.prompt != "" {
