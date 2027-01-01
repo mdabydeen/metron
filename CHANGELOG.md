@@ -15,6 +15,8 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
   stripped back to the built-in default unless the operator opts in with the
   `METRON_ALLOW_PROJECT_ENDPOINT` environment variable. An operator's own
   `OLLAMA_HOST` override is always honoured.
+- The minimum Go version is 1.26.12. Released binaries were built with 1.26.6, whose standard
+  library has 14 known vulnerabilities in code metron calls, mostly in `net/http`.
 
 ### Added
 

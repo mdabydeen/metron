@@ -22,7 +22,7 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          go-version: '1.26.6'
+          go-version: '1.26.12'
 
       # The `before` hooks run the hermetic suite, which needs none of these --
       # but a release that ships an untested binary is not worth the minute
