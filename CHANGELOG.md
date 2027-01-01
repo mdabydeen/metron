@@ -32,6 +32,9 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 - `repo_map_tokens` gives the model a map of the project at the start of a session: the files
   with the most recent commits first, with their Go symbols. Excluded files are left out, and
   `/map` rebuilds it. Off by default, since it is paid for on every request.
+- `verification_commands` runs your checks after a request that edited files. A failure goes back
+  to the model for `max_repair_attempts` tries, 1 by default. A project file cannot set it without
+  the `METRON_ALLOW_PROJECT_COMMANDS` opt-in.
 - `/undo` reverses the edits from the last request that made any. It never overwrites a file that
   changed since.
 - Conversations can be saved and continued: `save_sessions`, `/save`, `/sessions`, `--resume ID`

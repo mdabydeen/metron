@@ -44,6 +44,12 @@ type Options struct {
 	// every request.
 	DisabledTools []string
 
+	// VerificationCommands run when a Step that changed files is about to finish.
+	// Each must be in Env.Allowed. A failure goes back to the model at most
+	// MaxRepairAttempts times.
+	VerificationCommands []string
+	MaxRepairAttempts    int
+
 	// Progress receives one "[executing: tool]" line per dispatched call. A nil
 	// writer discards them, so the loop stays usable as a library.
 	Progress io.Writer
@@ -347,6 +353,7 @@ func (a *Agent) Step(ctx context.Context, userPrompt string) (string, error) {
 	a.lastUsage, a.lastCalls, a.spentTokens = llm.Usage{}, 0, 0
 	// Deferred so a turn that fails does not leave its slices in the history.
 	defer a.compactContext()
+	repairs := 0
 
 	// Execution loop
 	for turns := 0; turns < a.opts.MaxTurns; turns++ {
@@ -374,7 +381,19 @@ func (a *Agent) Step(ctx context.Context, userPrompt string) (string, error) {
 			if resp.Truncated && resp.Content == "" {
 				return "", errTruncated
 			}
-			return resp.Content, nil
+			failed, err := a.verify(ctx)
+			if err != nil {
+				return resp.Content, err
+			}
+			if len(failed) == 0 {
+				return resp.Content, nil
+			}
+			if repairs >= a.opts.MaxRepairAttempts {
+				return resp.Content, checksFailed(failed, repairs)
+			}
+			repairs++
+			a.messages = append(a.messages, a.repairRequest(failed))
+			continue
 		}
 
 		a.lastCalls += len(resp.ToolCalls)

@@ -87,6 +87,12 @@ type Config struct {
 	// a decision an operator makes rather than one they forget to unmake.
 	AllowedCommands []string `json:"allowed_commands"`
 
+	// VerificationCommands run after a request that changed files. Each must be
+	// covered by AllowedCommands. When one fails the model gets up to
+	// MaxRepairAttempts tries at fixing it.
+	VerificationCommands []string `json:"verification_commands"`
+	MaxRepairAttempts    int      `json:"max_repair_attempts"`
+
 	// EditFormat picks how the model expresses a change: "diff" (apply_patch,
 	// a unified diff) or "search_replace" (edit_file, an anchored quote).
 	// Unified diffs need exact line numbers, which is the thing small models
@@ -144,6 +150,8 @@ func Defaults() Config {
 
 		EditFormat:            tools.FormatDiff,
 		AllowedCommands:       []string{},
+		VerificationCommands:  []string{},
+		MaxRepairAttempts:     1,
 		ExcludedPaths:         pathpolicy.Defaults(),
 		CommandTimeoutSeconds: 120,
 		MaxCommandOutputBytes: 4000,
@@ -379,6 +387,15 @@ func (c Config) Validate() error {
 	}
 	// A blank entry would match every argv prefix of length zero -- that is, all
 	// of them -- turning a typo into "run anything".
+	if c.MaxRepairAttempts < 0 {
+		problems = append(problems, "max_repair_attempts must be >= 0")
+	}
+	allowed := tools.Env{Allowed: tools.ParseAllowlist(c.AllowedCommands)}
+	for _, cmd := range c.VerificationCommands {
+		if strings.ContainsAny(cmd, "\r\n") || !allowed.Allows(strings.Fields(cmd)) {
+			problems = append(problems, fmt.Sprintf("verification_commands: %q is not covered by allowed_commands", cmd))
+		}
+	}
 	for i, cmd := range c.AllowedCommands {
 		if strings.TrimSpace(cmd) == "" {
 			problems = append(problems, fmt.Sprintf("allowed_commands[%d] must not be empty", i))
