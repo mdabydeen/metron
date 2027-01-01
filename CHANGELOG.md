@@ -67,6 +67,7 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 - `make bench` measures how well a model completes ten small editing tasks through metron.
 - A VS Code extension in `editors/vscode` runs metron on the selected code.
 - A request can have several lines: start and end it with `"""`.
+- `/diff` shows what has changed since your last commit.
 - `/undo` reverses the edits from the last request that made any. It never overwrites a file that
   changed since.
 - Conversations can be saved and continued: `save_sessions`, `/save`, `/sessions`, `--resume ID`
