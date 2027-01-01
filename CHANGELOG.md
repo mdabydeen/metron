@@ -14,7 +14,7 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
   named in `.git/config`, so a write there would be code execution that no diff shows.
 - `excluded_paths` keeps files away from every tool except `run_command`. It covers common
   credential files by default, including `.env.*`, so `.env.example` is hidden too. A project
-  file cannot change it.
+  file cannot change it, and your own list still applies in a project that has a config file.
 
 ### Changed
 

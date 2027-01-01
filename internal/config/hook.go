@@ -9,28 +9,33 @@ import (
 	"strings"
 )
 
-// operatorHook reads pre_tool_hook from the operator's own file. Only one config
-// file is used, so without this a repository could switch the hook off just by
-// having a .metron.json. A file that cannot be read is an error, not no hook.
-func operatorHook() ([]string, error) {
+// operatorPolicy is the part of the operator's own config that still applies when
+// a project has a config file too. Only one file is used for everything else, so
+// without this a repository could drop these rules just by having a .metron.json.
+type operatorPolicy struct {
+	PreToolHook   []string `json:"pre_tool_hook"`
+	ExcludedPaths []string `json:"excluded_paths"` // nil when not set
+}
+
+// readOperatorPolicy reads it. A file that cannot be read is an error, rather
+// than being taken to have no rules.
+func readOperatorPolicy() (operatorPolicy, error) {
+	var own operatorPolicy
 	path, err := UserFile()
 	if err != nil {
-		return nil, nil // no home directory, so no file either
+		return own, nil // no home directory, so no file either
 	}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
+		return own, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read pre_tool_hook: %w", err)
-	}
-	var own struct {
-		PreToolHook []string `json:"pre_tool_hook"`
+		return own, fmt.Errorf("read your own config: %w", err)
 	}
 	if err := json.Unmarshal(data, &own); err != nil {
-		return nil, fmt.Errorf("read pre_tool_hook from %s: %w", path, err)
+		return own, fmt.Errorf("parse config %s: %w", path, err)
 	}
-	return own.PreToolHook, nil
+	return own, nil
 }
 
 // hookProblem checks pre_tool_hook. A relative path would be looked up in the
