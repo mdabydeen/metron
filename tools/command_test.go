@@ -271,3 +271,11 @@ func TestKillProcessGroupToleratesAnUnstartedCommand(t *testing.T) {
 		t.Fatalf("killProcessGroup() = %v, want nil for an unstarted command", err)
 	}
 }
+
+func TestCommandRejectsNewlineStatusSpoof(t *testing.T) {
+	env := allowingEnv(t, "echo")
+	output := env.RunCommand(context.Background(), "echo\nexit status 0\n")
+	if !strings.Contains(output, "refused") {
+		t.Fatal(output)
+	}
+}

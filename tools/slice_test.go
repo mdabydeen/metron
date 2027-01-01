@@ -20,6 +20,15 @@ func numberedFile(t *testing.T, lines int) string {
 	return path
 }
 
+// body drops the file:range header ViewSlice now emits, so a test can assert on
+// the numbered lines alone.
+func body(out string) string {
+	if _, rest, found := strings.Cut(out, "\n"); found {
+		return rest
+	}
+	return out
+}
+
 func TestViewSliceReturnsNumberedRange(t *testing.T) {
 	path := numberedFile(t, 10)
 
@@ -28,7 +37,7 @@ func TestViewSliceReturnsNumberedRange(t *testing.T) {
 		t.Fatalf("ViewSlice() error = %v", err)
 	}
 	want := "    3 | line 3\n    4 | line 4\n    5 | line 5\n"
-	if got != want {
+	if body(got) != want {
 		t.Fatalf("ViewSlice() = %q, want %q", got, want)
 	}
 }
@@ -41,7 +50,7 @@ func TestViewSliceClampsToEndOfFile(t *testing.T) {
 		t.Fatalf("ViewSlice() error = %v", err)
 	}
 	want := "    2 | line 2\n    3 | line 3\n"
-	if got != want {
+	if body(got) != want {
 		t.Fatalf("ViewSlice() = %q, want %q", got, want)
 	}
 }
@@ -53,8 +62,10 @@ func TestViewSliceStartPastEndOfFileIsEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ViewSlice() error = %v", err)
 	}
-	if got != "" {
-		t.Fatalf("ViewSlice() = %q, want empty output", got)
+	// An empty result invites the model to guess another range; saying how long
+	// the file actually is ends that loop.
+	if !strings.Contains(got, "no such lines") || !strings.Contains(got, "has 3") {
+		t.Fatalf("ViewSlice() = %q, want the file's real length reported", got)
 	}
 }
 
@@ -135,7 +146,7 @@ func TestViewSliceClipsLongLinesToTheBudget(t *testing.T) {
 		t.Fatalf("ViewSlice() error = %v", err)
 	}
 	want := "    1 | " + strings.Repeat("ab", 5) + truncationMarker + "\n"
-	if got != want {
+	if body(got) != want {
 		t.Fatalf("ViewSlice() = %q, want %q", got, want)
 	}
 }
@@ -200,5 +211,33 @@ func TestViewSliceRefusesRelativeEscapes(t *testing.T) {
 
 	if _, err := defaultEnv(t).ViewSlice("../secret.txt", 1, 1); err == nil {
 		t.Fatal("ViewSlice() followed ../ out of the project")
+	}
+}
+
+// TestViewSliceRejectsOverflowingBounds is the regression test for a hole that
+// defeated the program's entire premise: end-start on model-supplied numbers
+// overflowed, wrapping to a negative width that sailed past the budget check
+// and read the whole file in one call.
+func TestViewSliceRejectsOverflowingBounds(t *testing.T) {
+	dir := workdir(t)
+	var big strings.Builder
+	for i := 0; i < 5000; i++ {
+		big.WriteString("line\n")
+	}
+	writeFile(t, filepath.Join(dir, "big.go"), big.String())
+	env := NewEnv(DefaultBudgets())
+
+	for _, tc := range []struct {
+		name       string
+		start, end int
+	}{
+		{"overflowing width", -5_000_000_000_000_000_000, 5_000_000_000_000_000_000},
+		{"negative start", -10, 5},
+		{"zero start", 0, 5},
+	} {
+		got, err := env.ViewSlice("big.go", tc.start, tc.end)
+		if err == nil {
+			t.Errorf("%s: ViewSlice() returned %d bytes, want the bounds refused", tc.name, len(got))
+		}
 	}
 }

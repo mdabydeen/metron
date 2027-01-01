@@ -164,3 +164,16 @@ func TestSearchTextRunsAtTheProjectRoot(t *testing.T) {
 		t.Fatalf("SearchText() ran in %q, want the project root %q", strings.TrimSpace(got), env.Root)
 	}
 }
+
+func TestSearchTextClipsAMinifiedLine(t *testing.T) {
+	workdir(t)
+	shimDir(t, map[string]string{"rg": "printf './a.js:1:%0900d\\n' 0\n"})
+
+	got, err := defaultEnv(t).SearchText("x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) > DefaultBudgets().MaxLineChars+len(truncationMarker) || !strings.HasSuffix(got, truncationMarker) {
+		t.Fatalf("SearchText() returned %d bytes, want the line clipped", len(got))
+	}
+}

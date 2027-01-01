@@ -138,6 +138,8 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 	// One Env, shared by the agent and by /tags, so both agree on which
 	// project they are pointed at.
 	env := tools.Env{Root: projectRoot, Budgets: tools.Budgets{
+		MaxToolOutputBytes: cfg.MaxToolOutputBytes,
+
 		MaxSliceLines:    cfg.MaxSliceLines,
 		MaxLineChars:     cfg.MaxLineChars,
 		SearchMaxMatches: cfg.SearchMaxMatches,
