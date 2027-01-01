@@ -86,7 +86,7 @@ constraint matters most. The mechanical steps:
 
 1. Implement it in `tools`, taking its budget as a parameter.
 2. Add the budget to `config.Config`, `config.Defaults()` and `Config.Validate()`.
-3. Add its JSON schema to the package-level `toolDefs` in `agent/loop.go`.
+3. Add its JSON schema to the package-level `toolDefs` in `agent/tooldefs.go`.
 4. Add a case to `dispatch`.
 5. Extend `TestDispatchRoutesToolsAndReportsErrors` and the tool-advertisement test.
 6. Update the README budget table, the tool reference section, and `CLAUDE.md`.

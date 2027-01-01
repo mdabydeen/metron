@@ -682,7 +682,7 @@ Keep new tools narrow and output-bounded — that constraint is the entire point
 codebase. Three edits:
 
 1. Implement it in `tools` as a plain function returning `(string, error)`.
-2. Add its JSON schema to the package-level `toolDefs` slice in `agent/loop.go`.
+2. Add its JSON schema to the package-level `toolDefs` map in `agent/tooldefs.go`.
 3. Add a `case` for it in `Agent.dispatch`.
 
 Then extend `TestDispatchRoutesToolsAndReportsErrors` and `TestStepAdvertisesEveryTool`.
