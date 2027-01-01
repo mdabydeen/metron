@@ -89,6 +89,9 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 
 ### Fixed
 
+- Edits keep a file's line endings. `edit_file` could not match anything in a CRLF file.
+  `apply_patch` rejected patches to one or, with git's `core.autocrlf` on, rewrote every line of an
+  LF file.
 - Extreme line numbers could overflow the `view_slice` limit and return a whole file.
 - `run_command` could hang past its timeout if a background process kept the output open.
 - `metron -p ... --yes` printed tool progress on stdout, mixed with the answer. It now goes to
