@@ -108,6 +108,8 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 	cfg := res.Config
 	path := res.Path
 
+	// Validate has already accepted cfg.Think, so the error cannot occur here.
+	think, _ := config.ThinkSetting(cfg.Think)
 	clientOpts := ollama.Options{
 		Temperature:     cfg.Temperature,
 		TopP:            cfg.TopP,
@@ -115,6 +117,7 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 		MaxOutputTokens: cfg.MaxOutputTokens,
 		Timeout:         time.Duration(cfg.TimeoutSeconds) * time.Second,
 		Stream:          cfg.Stream,
+		Think:           think,
 	}
 	// One-shot mode wants exactly one clean answer on stdout, so it never
 	// streams; there is no reader watching it arrive.
@@ -237,6 +240,11 @@ func runDoctor(ctx context.Context, out, errOut io.Writer, cfg config.Config, cf
 		fmt.Fprintf(out, "ollama: fail (model %q does not advertise tool support)\n", cfg.Model)
 	} else {
 		fmt.Fprintf(out, "ollama: ok (%s, model %s supports tools)\n", cfg.Endpoint, cfg.Model)
+		// A think setting the model cannot honour is not fatal -- Ollama may
+		// ignore it -- but the operator asked for something that is not happening.
+		if cfg.Think != "" && !info.Supports("thinking") {
+			fmt.Fprintf(errOut, "think %q is set, but model %s does not advertise thinking; the setting has no effect\n", cfg.Think, cfg.Model)
+		}
 	}
 
 	if !ready {

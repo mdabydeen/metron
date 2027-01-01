@@ -273,6 +273,7 @@ cp metron.example.json .metron.json
 | `top_p` | `0.95` | nucleus sampling cutoff |
 | `num_ctx` | `16384` | context window requested from Ollama |
 | `max_output_tokens` | `4096` | maximum tokens Ollama may generate in one model call |
+| `think` | `""` | reasoning on models that support it: `off`, `on`, or a level (`low`, `medium`, `high`, `xhigh`); `""` leaves the model's default |
 | `max_turns` | `10` | model round-trips allowed in one user turn |
 | `compact_threshold_bytes` | `400` | tool output above this size is purged after the turn |
 | `max_history_messages` | `60` | messages kept after a turn, excluding the system prompt |
@@ -294,6 +295,15 @@ validated (positive budgets, `top_p` in `(0, 1]`) before the agent starts.
 `max_output_tokens` is sent to Ollama as `num_predict`. This makes every model call finite;
 Ollama's own default permits unlimited generation. The limit applies separately to each
 round-trip in an agent turn, including replies that request tools.
+
+**Reasoning models.** Many of the newer local models think before they answer, and by default
+they do so at their own chosen depth. Thinking tokens count against `max_output_tokens`, so a
+model that uses its whole budget reasoning returns no answer. metron reports that as
+`model ran out of output tokens before answering` rather than printing a blank reply. The fix
+is to raise `max_output_tokens`, or to set `think` to a lower level or `off` for models that
+allow it. `think` is sent only when set, so an unset value leaves existing configurations
+unchanged. Doctor warns when `think` is set for a model that does not advertise `thinking`.
+Reasoning text is discarded and never sent back to the model in later turns.
 
 **The default model is probably not yours.** `qwen2.5-coder:32b` is a placeholder; set `model`
 to something you have actually pulled and that reports the `tools` capability.

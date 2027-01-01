@@ -8,6 +8,7 @@
   "top_p": 0.95,
   "num_ctx": 16384,
   "max_output_tokens": 4096,
+  "think": "",
 
   "max_turns": 10,
   "compact_threshold_bytes": 400,

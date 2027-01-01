@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
@@ -295,6 +296,13 @@ func (a *Agent) Step(ctx context.Context, userPrompt string) (string, error) {
 		a.messages = append(a.messages, resp.Message)
 
 		if len(resp.ToolCalls) == 0 {
+			// Hitting the output budget with nothing to show is not an answer:
+			// a reasoning model can spend all of num_predict thinking. Reporting
+			// it lets the operator see the cause instead of a blank reply.
+			if resp.Truncated && resp.Content == "" {
+				a.compactContext()
+				return "", errTruncated
+			}
 			a.compactContext()
 			return resp.Content, nil
 		}
@@ -312,6 +320,11 @@ func (a *Agent) Step(ctx context.Context, userPrompt string) (string, error) {
 
 	return "", fmt.Errorf("max turns exceeded")
 }
+
+// errTruncated is returned when the model stops at its output budget without
+// producing an answer or a tool call.
+var errTruncated = errors.New("model ran out of output tokens before answering: " +
+	"raise max_output_tokens, or lower or turn off think")
 
 func (a *Agent) dispatch(ctx context.Context, call ollama.ToolCall) string {
 	name := call.Function.Name
