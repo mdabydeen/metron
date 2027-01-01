@@ -329,6 +329,7 @@ cp metron.example.json .metron.json
 | `allowed_commands` | `[]` | argv prefixes `run_command` may execute; empty withdraws the tool |
 | `verification_commands` | `[]` | commands metron runs after a request that changed files; see below |
 | `max_repair_attempts` | `1` | times a failed check goes back to the model; `0` only reports it |
+| `max_repeated_calls` | `3` | stop once the same tool call has returned the same result this often; `0` turns it off |
 | `command_timeout_seconds` | `120` | wall clock one `run_command` gets |
 | `max_command_output_bytes` | `4000` | combined output `run_command` returns |
 

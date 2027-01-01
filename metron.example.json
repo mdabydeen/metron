@@ -38,6 +38,7 @@
   "allowed_commands": [],
   "verification_commands": [],
   "max_repair_attempts": 1,
+  "max_repeated_calls": 3,
   "command_timeout_seconds": 120,
   "max_command_output_bytes": 4000,
 

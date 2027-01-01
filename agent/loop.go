@@ -57,6 +57,10 @@ type Options struct {
 	VerificationCommands []string
 	MaxRepairAttempts    int
 
+	// MaxRepeatedCalls ends a Step once the same tool call has returned the same
+	// result this many times. Zero turns it off.
+	MaxRepeatedCalls int
+
 	// Progress receives one "[executing: tool]" line per dispatched call. A nil
 	// writer discards them, so the loop stays usable as a library.
 	Progress io.Writer
@@ -250,6 +254,7 @@ func (a *Agent) Step(ctx context.Context, userPrompt string) (string, error) {
 	// Deferred so a turn that fails does not leave its slices in the history.
 	defer a.compactContext()
 	a.report = Report{Tools: []ToolRun{}, Checks: []Check{}}
+	seen := repeats{}
 
 	// Execution loop
 	for turns := 0; turns < a.opts.MaxTurns; turns++ {
@@ -293,6 +298,7 @@ func (a *Agent) Step(ctx context.Context, userPrompt string) (string, error) {
 		}
 
 		a.lastCalls += len(resp.ToolCalls)
+		stuck := ""
 		for _, call := range resp.ToolCalls {
 			started := time.Now()
 			out := a.dispatch(ctx, call)
@@ -307,6 +313,13 @@ func (a *Agent) Step(ctx context.Context, userPrompt string) (string, error) {
 				ToolCallID: call.ID,
 				Content:    out,
 			})
+			if n := seen.add(call, out); n == a.opts.MaxRepeatedCalls {
+				stuck = call.Function.Name
+			}
+		}
+		if stuck != "" {
+			return "", fmt.Errorf("stopped: the model made the same %s call %d times and got the same result each time; "+
+				"try rewording the request", stuck, a.opts.MaxRepeatedCalls)
 		}
 	}
 
