@@ -48,6 +48,7 @@ type fakeStepper struct {
 
 	advertised  []string
 	schemaBytes int
+	budget      int
 }
 
 type fakeProber struct {

@@ -381,7 +381,7 @@ func TestCompactContextRedactsOnlyLargeSlices(t *testing.T) {
 
 	a.compactContext()
 
-	if a.messages[0].Content != "[File slice redacted after turn completion]" {
+	if a.messages[0].Content != "[File slice redacted to save context]" {
 		t.Errorf("large slice = %q, want it redacted", a.messages[0].Content)
 	}
 	if strings.HasPrefix(a.messages[1].Content, "[File slice") {
@@ -410,7 +410,7 @@ func TestStepCompactsSlicesOnceTurnCompletes(t *testing.T) {
 	if _, err := a.Step(context.Background(), "read it"); err != nil {
 		t.Fatal(err)
 	}
-	if a.messages[3].Content != "[File slice redacted after turn completion]" {
+	if a.messages[3].Content != "[big.go:1-60 redacted to save context]" {
 		t.Fatalf("tool message = %q, want it compacted after the turn", a.messages[3].Content)
 	}
 	// The model still saw the full slice during the turn.
@@ -603,14 +603,14 @@ func TestTrimHistoryKeepsTheSystemPromptAndTheNewestMessages(t *testing.T) {
 
 	a.trimHistory()
 
-	if len(a.messages) != 5 {
-		t.Fatalf("history = %d messages, want the system prompt plus 4", len(a.messages))
+	if len(a.messages) != 6 {
+		t.Fatalf("history = %d messages, want the system prompt, a note and 4 messages", len(a.messages))
 	}
 	if a.messages[0].Role != "system" {
 		t.Fatalf("history[0].Role = %q, want the system prompt kept", a.messages[0].Role)
 	}
-	if a.messages[1].Content != "6" || a.messages[4].Content != "9" {
-		t.Fatalf("history = %v, want the newest messages retained", a.messages[1:])
+	if a.messages[2].Content != "6" || a.messages[5].Content != "9" {
+		t.Fatalf("history = %v, want the newest messages retained", a.messages[2:])
 	}
 }
 
@@ -628,8 +628,8 @@ func TestTrimHistoryNeverLeavesAnOrphanToolResult(t *testing.T) {
 
 	a.trimHistory()
 
-	if a.messages[1].Role == "tool" {
-		t.Fatalf("history = %v, want no tool result without the call it answers", a.messages[1:])
+	if a.messages[2].Role == "tool" {
+		t.Fatalf("history = %v, want no tool result without the call it answers", a.messages[2:])
 	}
 	if a.messages[len(a.messages)-1].Content != "answer" {
 		t.Fatal("trimming dropped the newest message")
@@ -716,10 +716,10 @@ func TestStepTrimsAHistoryThatOverflowsTheBudget(t *testing.T) {
 		t.Fatalf("model calls = %d, want at least 7 for a session that overflows", fake.calls)
 	}
 
-	// The loop itself bounded the history to the system prompt plus the budget; a
+	// The loop itself bounded the history to the prompt, a note and the budget; a
 	// test that calls trimHistory by hand cannot establish this through Step.
-	if got := len(a.messages); got > 1+opts.MaxHistoryMessages {
-		t.Fatalf("history = %d messages, want at most the system prompt plus %d", got, opts.MaxHistoryMessages)
+	if got := len(a.messages); got > 2+opts.MaxHistoryMessages {
+		t.Fatalf("history = %d messages, want at most the system prompt, a note and %d", got, opts.MaxHistoryMessages)
 	}
 	if a.messages[0].Role != "system" {
 		t.Fatalf("history[0].Role = %q, want the system prompt kept first", a.messages[0].Role)
@@ -780,7 +780,7 @@ func TestOptionsBoundCompactionThreshold(t *testing.T) {
 
 	a.compactContext()
 
-	if a.messages[0].Content != "[File slice redacted after turn completion]" {
+	if a.messages[0].Content != "[File slice redacted to save context]" {
 		t.Fatalf("message = %q, want the configured threshold applied", a.messages[0].Content)
 	}
 }

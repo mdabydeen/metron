@@ -25,6 +25,7 @@ const helpText = `Commands:
   /config  show the active settings and where they came from
   /reset   clear the conversation history (keeps the system prompt)
   /history show how much conversation is being carried
+  /budget  show the per-turn token limit; /budget 8000 sets it, /budget off removes it
   /map     rebuild the repo map, keeping the conversation
   /tags    rebuild the ctags symbol index for the current directory
   /exit    quit (also: exit, quit, Ctrl-D)
@@ -43,6 +44,8 @@ type stepper interface {
 	LastUsage() (llm.Usage, int)
 	AdvertisedTools() (names []string, schemaBytes int)
 	RefreshMap() string
+	TokenBudget() (limit, next int)
+	SetTokenBudget(limit int)
 }
 
 // exit is indirected so tests can exercise main without killing the process.
@@ -167,13 +170,16 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 	// operator as much as a non-loopback endpoint does, so say so on stderr too.
 	writeCapabilityWarnings(errOut, res.Warnings, path, true)
 	opts := agent.Options{
-		MaxTurns:           cfg.MaxTurns,
-		CompactThreshold:   cfg.CompactThreshold,
-		MaxHistoryMessages: cfg.MaxHistoryMessages,
-		RepoMapTokens:      cfg.RepoMapTokens,
-		Env:                env,
-		DisabledTools:      cfg.DisabledTools,
-		Progress:           out,
+		MaxTurns:             cfg.MaxTurns,
+		CompactThreshold:     cfg.CompactThreshold,
+		MaxHistoryMessages:   cfg.MaxHistoryMessages,
+		RepoMapTokens:        cfg.RepoMapTokens,
+		ContextWindow:        cfg.NumCtx,
+		ReservedOutputTokens: cfg.MaxOutputTokens,
+		MaxPromptTokens:      cfg.MaxPromptTokens,
+		Env:                  env,
+		DisabledTools:        cfg.DisabledTools,
+		Progress:             out,
 	}
 	// The approval decision is ordered so the one-shot contract is absolute:
 	// without --yes and nobody at the keyboard, patches are refused no matter what
@@ -463,6 +469,10 @@ func command(out io.Writer, input string, cfg config.Config, cfgPath string, env
 		}
 		fmt.Fprintln(out, "Symbol index rebuilt.")
 	default:
+		if arg, ok := strings.CutPrefix(input, "/budget"); ok && (arg == "" || arg[0] == ' ') {
+			budgetCommand(out, strings.TrimSpace(arg), bot)
+			break
+		}
 		if strings.HasPrefix(input, "/") {
 			fmt.Fprintf(out, "Unknown command %q. Try /help.\n", input)
 		}

@@ -50,6 +50,10 @@ type Config struct {
 	CompactThreshold   int `json:"compact_threshold_bytes"`
 	MaxHistoryMessages int `json:"max_history_messages"`
 
+	// MaxPromptTokens caps the prompt tokens one turn may spend across all its
+	// model calls. Zero means no limit.
+	MaxPromptTokens int `json:"max_prompt_tokens"`
+
 	// RepoMapTokens budgets a project summary sent with every request. Zero
 	// turns it off.
 	RepoMapTokens int `json:"repo_map_tokens"`
@@ -376,6 +380,9 @@ func (c Config) Validate() error {
 		if check.val <= 0 {
 			problems = append(problems, fmt.Sprintf("%s must be > 0 (got %d)", check.name, check.val))
 		}
+	}
+	if c.MaxPromptTokens < 0 {
+		problems = append(problems, fmt.Sprintf("max_prompt_tokens must be >= 0 (got %d)", c.MaxPromptTokens))
 	}
 	if c.RepoMapTokens < 0 {
 		problems = append(problems, fmt.Sprintf("repo_map_tokens must be >= 0 (got %d)", c.RepoMapTokens))
