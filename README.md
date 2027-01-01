@@ -310,6 +310,7 @@ cp metron.example.json .metron.json
 | `compact_threshold_bytes` | `400` | tool output above this size is purged after the turn |
 | `max_history_messages` | `60` | messages kept after a turn, excluding the system prompt and repo map |
 | `max_prompt_tokens` | `0` | prompt tokens one turn may spend across all its model calls; `0` means no limit |
+| `profile` | `"standard"` | starting budgets: `tight`, `standard` or `roomy`; see below |
 | `model_profiles` | `{}` | models to switch to by name; see below |
 | `system_prompt_extra` | `""` | your own text added to the system prompt |
 | `instructions_file` | `"METRON.md"` | the project's conventions; see below |
@@ -409,6 +410,14 @@ If the server needs a key, put it in an environment variable and name that varia
 `api_key_env`. `num_ctx` is not sent to these servers, so set it to the context size the model was
 loaded with. `think`, `OLLAMA_HOST` and `OLLAMA_MODEL` apply only to Ollama. `--doctor` checks that
 the model is available, but this API does not say whether it can call tools.
+
+### Budget profiles
+
+`profile` sets the budgets in one go, and any budget you also set in the same file wins. `tight`
+suits a small model with a small context window: an 8,192-token context and shorter slices,
+searches and history. `roomy` suits a large one: 32,768 tokens, longer slices and a repo map. The
+numbers are starting points, not measurements, so adjust them for your model. `/config` shows the
+result. `metron.example.json` sets every budget, so if you copied it, delete those lines first.
 
 ### Switching models
 
