@@ -23,12 +23,22 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
   must match exactly once; no match or several matches is an error, never a guess. You still
   approve a unified diff, and the edit is refused if the file changes while you review it.
   It needs no git. The default stays `diff`, and only the selected edit tool is advertised.
+- `find_symbol` works on Go projects without Universal Ctags, using a built-in parser. This
+  covers a stock Mac, where the system `ctags` is the wrong kind. Startup says when the
+  built-in index is in use, since it covers Go only.
+- `find_symbol` reports where a definition ends as well as where it starts, and stops at 20
+  matches.
 
 ### Changed
 
 - The `agent`, `tools` and `ollama` packages moved out of `internal/` and can be imported.
   The types they share moved from `ollama` to a new `llm` package. The API is not stable
   before v1.0.0.
+
+### Fixed
+
+- `find_symbol` reported every kind as `sym` with real Universal Ctags output.
+- The ctags index no longer follows symlinks out of the project.
 
 ## [0.3.0] — 2027-01-01
 
