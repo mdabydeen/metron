@@ -388,7 +388,8 @@ Reasoning text is discarded and never sent back to the model in later turns.
 **Excluded files.** By default no tool will list, search, read or edit `.env`, `.env.*`, `*.pem`,
 `*.key`, `credentials.json`, `.ssh/**` or `.aws/**`. Setting `excluded_paths` in your own config
 replaces that list, and `[]` turns it off. A pattern without a slash matches any path component,
-and `**` matches any number of directories. A project's `.metron.json` cannot change the list.
+and `**` matches any number of directories. A project's `.metron.json` cannot change the
+list, and yours still applies in a project that has one.
 Commands you allow for `run_command` are not covered: they can read whatever you can.
 
 **The default model is probably not yours.** `qwen2.5-coder:32b` is a placeholder; set `model`

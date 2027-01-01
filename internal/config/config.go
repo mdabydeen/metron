@@ -326,16 +326,18 @@ func LoadFrom(projectRoot string) (Result, error) {
 
 	// Settled before the environment is read, because which variables apply
 	// depends on the provider.
+	var operatorExclusions []string
 	if result.Source == SourceProject {
 		result.Warnings = applyProjectProvider(&cfg)
-		own, err := operatorHook()
+		own, err := readOperatorPolicy()
 		if err != nil {
 			return result, err
 		}
 		if len(cfg.PreToolHook) > 0 {
 			result.Warnings = append(result.Warnings, "project .metron.json set pre_tool_hook; ignored -- set it in your own config")
 		}
-		cfg.PreToolHook = own
+		cfg.PreToolHook = own.PreToolHook
+		operatorExclusions = own.ExcludedPaths
 	}
 
 	// The environment wins, so a one-off override needs no file edit. These are
@@ -353,6 +355,9 @@ func LoadFrom(projectRoot string) (Result, error) {
 	// The trust boundary and the warnings it produces both belong to loading, so
 	// they are settled here and handed to the caller rather than the REPL.
 	result.Warnings = append(result.Warnings, applyProjectPolicy(&cfg, result.Source)...)
+	if operatorExclusions != nil {
+		cfg.ExcludedPaths = operatorExclusions
+	}
 
 	if err := cfg.Validate(); err != nil {
 		result.Config = cfg

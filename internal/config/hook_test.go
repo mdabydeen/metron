@@ -41,8 +41,8 @@ func TestAProjectCannotRemoveOrReplaceTheHook(t *testing.T) {
 	}
 }
 
-func TestAnUnreadableOwnConfigIsNotTreatedAsNoHook(t *testing.T) {
-	if _, err := loadWithOwn(t, `{}`, `{"pre_tool_hook":`); err == nil || !strings.Contains(err.Error(), "pre_tool_hook") {
+func TestAnUnreadableOwnConfigIsAnError(t *testing.T) {
+	if _, err := loadWithOwn(t, `{}`, `{"pre_tool_hook":`); err == nil || !strings.Contains(err.Error(), "config.json") {
 		t.Errorf("malformed: error = %v", err)
 	}
 	// A directory where the file should be cannot be read, even by root.
@@ -50,7 +50,7 @@ func TestAnUnreadableOwnConfigIsNotTreatedAsNoHook(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(os.Getenv("METRON_CONFIG_DIR"), ".metron", "config.json"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := operatorHook(); err == nil {
+	if _, err := readOperatorPolicy(); err == nil {
 		t.Error("unreadable: no error")
 	}
 }
@@ -62,8 +62,8 @@ func TestNoOwnConfigMeansNoHook(t *testing.T) {
 	}
 	t.Setenv("METRON_CONFIG_DIR", "")
 	t.Setenv("HOME", "")
-	if hook, err := operatorHook(); hook != nil || err != nil {
-		t.Errorf("without a home directory: %q, %v", hook, err)
+	if own, err := readOperatorPolicy(); own.PreToolHook != nil || err != nil {
+		t.Errorf("without a home directory: %+v, %v", own, err)
 	}
 }
 
