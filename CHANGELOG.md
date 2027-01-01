@@ -8,6 +8,14 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 
 ## [Unreleased]
 
+### Security
+
+- A project `.metron.json` may no longer move the model off the machine: a
+  non-default `endpoint` (a data-exfiltration and remote-control channel) is
+  stripped back to the built-in default unless the operator opts in with the
+  `METRON_ALLOW_PROJECT_ENDPOINT` environment variable. An operator's own
+  `OLLAMA_HOST` override is always honoured.
+
 ### Fixed
 
 - A streamed Ollama error now stops the turn before the agent can act on tool calls
