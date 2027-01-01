@@ -12,6 +12,9 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 
 - `view_slice` and both edit tools refuse paths inside `.git` and `.metron`. Git runs commands
   named in `.git/config`, so a write there would be code execution that no diff shows.
+- `excluded_paths` keeps files away from every tool except `run_command`. It covers common
+  credential files by default, including `.env.*`, so `.env.example` is hidden too. A project
+  file cannot change it.
 
 ### Added
 

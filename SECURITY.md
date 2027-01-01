@@ -110,7 +110,8 @@ narrowest prefix that does the job.
 - **`list_files` hides gitignored paths, but `view_slice` will still read them.**
   `list_files` walks with `rg --files` and so skips what your `.gitignore` excludes;
   `view_slice` reads a named path directly and is not subject to `.gitignore`, so a
-  path a project ignores -- a local `.env`, a scratch file -- is readable by name.
+  path a project ignores, such as a scratch file, is readable by name. Common
+  credential files are refused by `excluded_paths`; extend that list for others.
 - **Path confinement is not atomic.** metron resolves a path and checks that it is
   inside the project, then hands it to `git apply`, and those are two separate steps.
   A symlink could in principle be swapped between the check and the apply -- the

@@ -149,6 +149,7 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 	}}
 	env.Allowed = tools.ParseAllowlist(cfg.AllowedCommands)
 	env.EditFormat = cfg.EditFormat
+	env.ExcludedPaths = cfg.ExcludedPaths
 	if f.doctor {
 		return runDoctor(context.Background(), out, errOut, cfg, path, res.Warnings, env, client)
 	}

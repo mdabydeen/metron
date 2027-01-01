@@ -58,6 +58,10 @@ func (e Env) FindSymbol(symbol string) (string, error) {
 		}
 		parts := strings.Split(line, "\t")
 		if len(parts) >= 3 && parts[0] == symbol {
+			// The index may predate the exclusions, so filter what it reports.
+			if _, err := e.resolve(parts[1]); err != nil {
+				continue
+			}
 			lineNo, kind := "unknown", "sym"
 			for _, p := range parts[2:] {
 				if strings.HasPrefix(p, "line:") {
