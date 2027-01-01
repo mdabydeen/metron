@@ -47,6 +47,8 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 - `--json` and `--events` make `-p` print its result, tool calls, checks and changed files as JSON.
 - `--doctor --probe-tools` asks the model to make one test tool call. Some models advertise tool
   support but write their calls as text, which `--doctor` alone cannot see.
+- `model_profiles` names other models to use, with `--model-profile NAME` or `/model NAME`. A
+  project file cannot set it.
 - `/undo` reverses the edits from the last request that made any. It never overwrites a file that
   changed since.
 - Conversations can be saved and continued: `save_sessions`, `/save`, `/sessions`, `--resume ID`

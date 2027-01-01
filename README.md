@@ -219,6 +219,7 @@ disk only if you [save it](#saving-sessions).
 | `--events` | with `-p`, print a JSON line for each tool call and for the result |
 | `--resume ID` | continue a saved session |
 | `--resume-last` | continue the most recent saved session |
+| `--model-profile NAME` | use a model from `model_profiles` |
 | `--doctor` | check dependencies, Ollama connectivity and model tool support, then exit |
 | `--probe-tools` | with `--doctor`, also ask the model to make one test tool call; nothing is executed |
 | `--version` | print the version and exit |
@@ -232,6 +233,7 @@ disk only if you [save it](#saving-sessions).
 | `/config` | print the effective settings and which file they came from |
 | `/reset` | clear the conversation history, keeping the system prompt |
 | `/history` | show how many messages and bytes the session is carrying |
+| `/model [NAME]` | list the model profiles, or switch to one in a new conversation |
 | `/undo` | reverse the edits from the last request that made any |
 | `/budget` | show the per-turn token limit; `/budget 8000` sets it, `/budget off` removes it |
 | `/map` | rebuild the repo map, keeping the conversation |
@@ -303,6 +305,7 @@ cp metron.example.json .metron.json
 | `compact_threshold_bytes` | `400` | tool output above this size is purged after the turn |
 | `max_history_messages` | `60` | messages kept after a turn, excluding the system prompt and repo map |
 | `max_prompt_tokens` | `0` | prompt tokens one turn may spend across all its model calls; `0` means no limit |
+| `model_profiles` | `{}` | models to switch to by name; see below |
 | `system_prompt_extra` | `""` | your own text added to the system prompt |
 | `instructions_file` | `"METRON.md"` | the project's conventions; see below |
 | `instructions_bytes` | `2000` | how much of that file is sent with every request; `0` turns it off |
@@ -401,6 +404,24 @@ If the server needs a key, put it in an environment variable and name that varia
 loaded with. `think`, `OLLAMA_HOST` and `OLLAMA_MODEL` apply only to Ollama. `--doctor` checks that
 the model is available, but this API does not say whether it can call tools.
 
+### Switching models
+
+`model_profiles` names models to switch between, with `--model-profile NAME` at startup or
+`/model NAME` in the REPL. `/model` alone lists them.
+
+```json
+{
+  "model_profiles": {
+    "small": { "model": "qwen3:4b", "num_ctx": 8192 },
+    "studio": { "model": "coder", "provider": "openai", "endpoint": "http://localhost:1234/v1/chat/completions" }
+  }
+}
+```
+
+A profile can set `model`, `provider`, `endpoint`, `api_key_env`, `num_ctx` and
+`max_output_tokens`; the rest comes from your main settings. A profile for another server does not
+inherit `api_key_env`, so name one if it needs a key. Switching starts a new conversation.
+
 ### Project instructions
 
 If the project root has a `METRON.md`, metron sends it to the model with every request. Keep it to
@@ -452,7 +473,7 @@ kept. Older sessions are deleted after each save.
 The per-project `<repository-root>/.metron.json` is untrusted: a repository can ship one,
 and so it could be used to turn metron loose. It may tune budgets and the model, but it
 **cannot** enable `auto_approve_patches` or `auto_approve_commands`, grant `allowed_commands`, set `verification_commands`, or move the model off
-the machine via `provider` or `endpoint`, name an `api_key_env`, set `system_prompt_extra`, or turn on `save_sessions`. A project file that asks for any of these is ignored with a
+the machine via `provider` or `endpoint`, name an `api_key_env`, set `system_prompt_extra` or `model_profiles`, or turn on `save_sessions`. A project file that asks for any of these is ignored with a
 warning on stderr at startup and under `--doctor`. To let a specific project's
 `allowed_commands` (or a non-local `endpoint`) through for a run, set
 `METRON_ALLOW_PROJECT_COMMANDS` and/or `METRON_ALLOW_PROJECT_ENDPOINT`:
