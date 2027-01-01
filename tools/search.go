@@ -10,6 +10,13 @@ import (
 	"strings"
 )
 
+// SearchOptions narrows a search. The zero value searches the whole project.
+type SearchOptions struct {
+	Path    string // file or directory to search
+	Glob    string // ripgrep glob a file must match
+	Literal bool   // match the pattern as plain text, not a regular expression
+}
+
 // SearchText greps the project, capped at SearchMaxPerFile matches per file and
 // SearchMaxMatches results overall, to preserve the model's context window.
 //
@@ -20,10 +27,32 @@ import (
 // pattern beginning with a dash -- "--files", say -- is parsed by ripgrep as a
 // flag, which silently changes what the tool does and bypasses the match
 // budget entirely.
-func (e Env) SearchText(pattern string) (string, error) {
-	args := []string{"-n", "--max-count=" + strconv.Itoa(e.Budgets.SearchMaxPerFile)}
+//
+// An optional SearchOptions narrows where and how it looks.
+func (e Env) SearchText(pattern string, options ...SearchOptions) (string, error) {
+	var opts SearchOptions
+	if len(options) > 0 {
+		opts = options[0]
+	}
+	path := "."
+	if opts.Path != "" {
+		resolved, err := e.resolve(opts.Path)
+		if err != nil {
+			return "", err
+		}
+		// Relative, so results do not repeat the operator's home directory.
+		path = "." + strings.TrimPrefix(resolved, e.Root)
+	}
+	// --with-filename: ripgrep drops the name when it is given a single file.
+	args := []string{"-n", "--with-filename", "--max-count=" + strconv.Itoa(e.Budgets.SearchMaxPerFile)}
+	if opts.Literal {
+		args = append(args, "--fixed-strings")
+	}
+	if opts.Glob != "" {
+		args = append(args, "--glob="+opts.Glob)
+	}
 	args = append(args, e.policy().RGArgs()...)
-	cmd := exec.Command("rg", append(args, "--", pattern, ".")...)
+	cmd := exec.Command("rg", append(args, "--", pattern, path)...)
 	cmd.Dir = e.Root
 	out, err := capture(cmd)
 	if err != nil {
