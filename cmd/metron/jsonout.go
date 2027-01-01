@@ -16,8 +16,9 @@ type result struct {
 	Answer string `json:"answer"`
 	Error  string `json:"error,omitempty"`
 	agent.Report
-	PromptTokens    int `json:"prompt_tokens"`
-	GeneratedTokens int `json:"generated_tokens"`
+	Diagnostics     []diagnostic `json:"diagnostics"`
+	PromptTokens    int          `json:"prompt_tokens"`
+	GeneratedTokens int          `json:"generated_tokens"`
 }
 
 // oneShotJSON runs a single request and prints the result as one JSON object, or
@@ -31,6 +32,7 @@ func oneShotJSON(ctx context.Context, out, errOut io.Writer, env tools.Env, bot 
 	usage, _ := bot.LastUsage()
 	res := result{
 		OK: err == nil, Answer: answer, Report: bot.Report(),
+		Diagnostics:  diagnosticsIn(env, bot.Report()),
 		PromptTokens: usage.PromptTokens, GeneratedTokens: usage.GenTokens,
 	}
 	code := 0

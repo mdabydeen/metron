@@ -180,6 +180,17 @@ func (e Env) resolve(path string) (string, error) {
 	return real, nil
 }
 
+// RelativePath returns the project-relative name of a path the tools may use, or
+// an error for one they may not.
+func (e Env) RelativePath(path string) (string, error) {
+	real, err := e.resolve(path)
+	if err != nil {
+		return "", err
+	}
+	rel, err := filepath.Rel(e.Root, real)
+	return filepath.ToSlash(rel), err
+}
+
 // excluded reports whether an absolute path inside the project matches
 // ExcludedPaths. Paths outside it are left to the boundary check.
 func (e Env) excluded(path string) bool {

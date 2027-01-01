@@ -205,6 +205,19 @@ startup, such as a bad config, is reported on stderr only.
 
 `--version` prints the build stamp; `-h` lists the flags.
 
+**From an editor.** `--input-json` reads the request from stdin, with an optional selection and
+diagnostics, and works like `-p` otherwise:
+
+```bash
+echo '{"task": "Fix this", "selection": {"path": "a.go", "start_line": 4, "text": "x := 1"},
+  "diagnostics": [{"path": "a.go", "line": 4, "message": "x declared and not used"}]}' |
+  metron --input-json --json --yes
+```
+
+Lines count from 1, and paths may be absolute. A path the tools may not read is refused. In the
+result, `diagnostics` lists the `file:line:` messages from the final checks, or from the last
+command if there were none.
+
 Type a request at the prompt. Each line is one turn: metron sends it to the model, runs
 whatever tools the model asks for (echoing `[executing: <tool>]` as it goes), and prints the
 final answer. Conversation history persists across turns within a session, and is written to
@@ -217,6 +230,7 @@ disk only if you [save it](#saving-sessions).
 | `-p`, `--prompt` | run one request non-interactively and exit |
 | `--yes` | apply patches without asking (required by `-p` to edit files) |
 | `--yes-commands` | run allowed commands without asking (required by `-p` to run them) |
+| `--input-json` | like `-p`, but read the request from stdin as JSON |
 | `--json` | with `-p`, print one JSON object instead of the answer |
 | `--events` | with `-p`, print a JSON line for each tool call and for the result |
 | `--resume ID` | continue a saved session |
