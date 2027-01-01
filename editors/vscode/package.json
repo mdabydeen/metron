@@ -1,0 +1,31 @@
+{
+  "name": "metron",
+  "displayName": "Metron",
+  "description": "Ask a local model about the selected code, or have it make a change, through metron.",
+  "version": "0.1.0",
+  "publisher": "mdabydeen",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/mdabydeen/metron",
+  "engines": { "vscode": "^1.90.0" },
+  "main": "./extension.js",
+  "extensionKind": ["workspace"],
+  "capabilities": { "untrustedWorkspaces": { "supported": false } },
+  "contributes": {
+    "commands": [
+      { "command": "metron.run", "title": "Metron: Run on Selection" },
+      { "command": "metron.openChanged", "title": "Metron: Open Changed File" }
+    ],
+    "configuration": {
+      "title": "Metron",
+      "properties": {
+        "metron.executable": {
+          "type": "string",
+          "default": "metron",
+          "scope": "machine",
+          "description": "The metron program to run. A project cannot set this."
+        }
+      }
+    }
+  },
+  "scripts": { "test": "node --test" }
+}
