@@ -57,6 +57,15 @@ type Env struct {
 	// offered at all, so granting execution is something an operator does on
 	// purpose rather than something they forget to switch off.
 	Allowed [][]string
+
+	// EditFormat selects how the model is asked to express a change: a unified
+	// diff (apply_patch) or an anchored search/replace (edit_file). Empty means
+	// FormatDiff, so a zero Env keeps the original behaviour.
+	EditFormat string
+
+	// AllowFuzzyEdits lets edit_file match while ignoring trailing whitespace and
+	// then indentation. Off by default: the quote must match exactly.
+	AllowFuzzyEdits bool
 }
 
 // NewEnv builds an Env rooted at the current repository.
@@ -142,7 +151,26 @@ func (e Env) resolve(path string) (string, error) {
 	if !within(e.Root, real) {
 		return "", e.errOutsideRoot(path)
 	}
+	if dir := forbiddenDir(e.Root, real); dir != "" {
+		return "", fmt.Errorf("path %q is inside %s, which metron will not read or write. "+
+			"Edit the working tree instead", path, dir)
+	}
 	return real, nil
+}
+
+// forbiddenDir names the off-limits directory a resolved path sits under, or "".
+// Git runs commands named in .git/config, so writing there is code execution
+// that no diff or git status would show. Case is ignored because the default
+// macOS filesystem ignores it. real is under root, so trimming the prefix is safe.
+func forbiddenDir(root, real string) string {
+	for _, part := range strings.Split(strings.TrimPrefix(real, root), string(filepath.Separator)) {
+		for _, dir := range []string{".git", ".metron"} {
+			if strings.EqualFold(part, dir) {
+				return dir
+			}
+		}
+	}
+	return ""
 }
 
 // evalExisting resolves symlinks in the deepest part of p that exists and

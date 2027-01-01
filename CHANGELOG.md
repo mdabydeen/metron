@@ -8,6 +8,19 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 
 ## [Unreleased]
 
+### Security
+
+- `view_slice` and both edit tools refuse paths inside `.git` and `.metron`. Git runs commands
+  named in `.git/config`, so a write there would be code execution that no diff shows.
+
+### Added
+
+- `edit_file`, an edit format that needs no line numbers, selected with
+  `"edit_format": "search_replace"`. The model quotes the lines to replace, and the quote
+  must match exactly once; no match or several matches is an error, never a guess. You still
+  approve a unified diff, and the edit is refused if the file changes while you review it.
+  It needs no git. The default stays `diff`, and only the selected edit tool is advertised.
+
 ### Changed
 
 - The `agent`, `tools` and `ollama` packages moved out of `internal/` and can be imported.

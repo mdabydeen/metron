@@ -148,6 +148,7 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 		MaxCommandOutputBytes: cfg.MaxCommandOutputBytes,
 	}}
 	env.Allowed = tools.ParseAllowlist(cfg.AllowedCommands)
+	env.EditFormat = cfg.EditFormat
 	if f.doctor {
 		return runDoctor(context.Background(), out, errOut, cfg, path, res.Warnings, env, client)
 	}
