@@ -31,6 +31,7 @@ const helpText = `Commands:
   /map     rebuild the repo map, keeping the conversation
   /save    save this conversation now
   /sessions list saved sessions
+  /stats   show totals per model; /clear-stats deletes them
   /delete-session <id>  delete one
   /prune-sessions       delete sessions past the configured limits
   /tags    rebuild the ctags symbol index for the current directory

@@ -49,6 +49,8 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
   support but write their calls as text, which `--doctor` alone cannot see.
 - `model_profiles` names other models to use, with `--model-profile NAME` or `/model NAME`. A
   project file cannot set it.
+- `save_stats` records what each request cost and how it ended, without any content, and `/stats`
+  shows totals per model. Off by default, and a project file cannot turn it on.
 - `/undo` reverses the edits from the last request that made any. It never overwrites a file that
   changed since.
 - Conversations can be saved and continued: `save_sessions`, `/save`, `/sessions`, `--resume ID`
