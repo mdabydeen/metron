@@ -908,6 +908,27 @@ earlier bare `Error: ripgrep error:`, the same model retried `search_text` **eig
 exhausted the turn budget without editing anything. Told plainly that the tool is unavailable
 and not to retry, it tried once, fell back to `view_slice`, and finished the job.
 
+### Measuring models
+
+```bash
+make bench METRON_BENCH_MODELS=qwen2.5-coder:7b
+```
+
+This gives a model ten small jobs, such as renaming a function or changing one line of a 3,500-line
+file, three times each with both edit tools. It prints how often each passed, with the median
+tokens, tool calls and seconds. A script judges the resulting project, never the model's answer.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `METRON_BENCH_MODELS` | none | models to measure, separated by commas |
+| `METRON_BENCH_RUNS` | `3` | runs per task |
+| `METRON_BENCH_FORMATS` | `search_replace,diff` | values of `edit_format` to compare |
+| `METRON_BENCH_MAPS` | `0` | values of `repo_map_tokens` to compare |
+| `METRON_BENCH_TASKS` | all | task names from `bench/tasks` |
+
+Everything else stays at metron's defaults. The normal test suite checks each judge: it must
+reject the untouched project and accept a correct answer.
+
 ## Limitations
 
 - No built-in fallback if `rg` is missing, or if a compatible `ctags` is missing on a project
