@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mdabydeen/metron/internal/ollama"
+	"github.com/mdabydeen/metron/llm"
 )
 
 func TestRunDoctorWarnsWhenThinkCannotTakeEffect(t *testing.T) {
@@ -16,7 +16,7 @@ func TestRunDoctorWarnsWhenThinkCannotTakeEffect(t *testing.T) {
 	var out, errOut bytes.Buffer
 
 	runDoctor(context.Background(), &out, &errOut, cfg, "", nil, testEnv(t),
-		fakeProber{info: ollama.ModelInfo{Capabilities: []string{"completion", "tools"}}})
+		fakeProber{info: llm.ModelInfo{Capabilities: []string{"completion", "tools"}}})
 
 	if !strings.Contains(errOut.String(), `think "high" is set, but model plain-model does not advertise thinking`) {
 		t.Fatalf("stderr = %q, want a think warning", errOut.String())

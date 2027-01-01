@@ -473,10 +473,14 @@ time-of-check-to-time-of-use risk, as described in [SECURITY.md](SECURITY.md).
 ```
 cmd/metron/main.go   REPL and commands. No conversation state lives here.
 internal/config      Settings: defaults, JSON file, environment, validation.
-internal/ollama      HTTP client for Ollama's /api/chat, plus the shared wire types.
-internal/agent       The agent loop, the system prompt, tool schemas, compaction.
-internal/tools       The six tools, the project confinement, the dependency check.
+llm                  Provider-neutral types shared by the agent and the client.
+ollama               HTTP client for Ollama's /api/chat.
+agent                The agent loop, the system prompt, tool schemas, compaction.
+tools                The six tools, the project confinement, the dependency check.
 ```
+
+Packages outside `internal/` can be imported, but their API is not stable before v1.0.0, so
+pin an exact version.
 
 Seams are interfaces, so each layer can be driven in isolation: `agent.New` takes a `Chatter`
 (the one-method subset of `*ollama.Client`), and `run` takes a `stepper` plus a scanner and an
@@ -528,8 +532,8 @@ and small.
 Keep new tools narrow and output-bounded — that constraint is the entire point of this
 codebase. Three edits:
 
-1. Implement it in `internal/tools` as a plain function returning `(string, error)`.
-2. Add its JSON schema to the package-level `toolDefs` slice in `internal/agent/loop.go`.
+1. Implement it in `tools` as a plain function returning `(string, error)`.
+2. Add its JSON schema to the package-level `toolDefs` slice in `agent/loop.go`.
 3. Add a `case` for it in `Agent.dispatch`.
 
 Then extend `TestDispatchRoutesToolsAndReportsErrors` and `TestStepAdvertisesEveryTool`.
@@ -553,7 +557,7 @@ make check    # all of the above
 - **Ollama** is replaced by `httptest` servers that assert on the outgoing request body and
   return scripted replies, including tool calls.
 - **`rg` and `ctags`** are replaced by executable shell-script shims written into a temp
-  directory that becomes the entire `PATH` (see `internal/tools/helpers_test.go`). An empty
+  directory that becomes the entire `PATH` (see `tools/helpers_test.go`). An empty
   shim directory is how the "binary not installed" branches get exercised.
 - **git** is used for real, in throwaway repositories under `t.TempDir()`; those tests skip
   themselves if git is missing.

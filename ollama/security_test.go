@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/mdabydeen/metron/llm"
 )
 
 // TestValidateEndpointAcceptsHTTPChatEndpoint: the configurations metron is built
@@ -45,7 +47,7 @@ func TestValidateEndpointLeavesAUnparseableEndpointToTheTransport(t *testing.T) 
 	if err := validateEndpoint("ht!tp://x"); err != nil {
 		t.Fatalf("validateEndpoint(%q) = %v, want it deferred to request construction", "ht!tp://x", err)
 	}
-	_, err := NewClient("ht!tp://x", "m", DefaultOptions()).Chat(context.Background(), nil, nil)
+	_, err := NewClient("ht!tp://x", "m", llm.DefaultOptions()).Chat(context.Background(), nil, nil)
 	if err == nil || !strings.Contains(err.Error(), "create request") {
 		t.Fatalf("Chat() error = %v, want a request-construction error", err)
 	}
@@ -54,7 +56,7 @@ func TestValidateEndpointLeavesAUnparseableEndpointToTheTransport(t *testing.T) 
 func TestChatRefusesAForeignSchemeEndpoint(t *testing.T) {
 	// A "file://" endpoint must not be turned into an HTTP POST to a host the
 	// operator never chose. The refusal happens before any request is built.
-	_, err := NewClient("file:///etc/passwd", "m", DefaultOptions()).Chat(context.Background(), nil, nil)
+	_, err := NewClient("file:///etc/passwd", "m", llm.DefaultOptions()).Chat(context.Background(), nil, nil)
 	if err == nil || !strings.Contains(err.Error(), "invalid Ollama chat endpoint") {
 		t.Fatalf("Chat() error = %v, want the foreign scheme refused up front", err)
 	}
@@ -138,7 +140,7 @@ func TestEndpointWarningFlagsCleartextOnlyForRemoteHTTP(t *testing.T) {
 // an endpoint that does not name /api/chat cannot be rewritten to /api/show, so
 // the refusal must come from showEndpoint, not from a later dial error.
 func TestProbeRequiresTheChatPath(t *testing.T) {
-	_, err := NewClient("https://127.0.0.1:11434/api/bad", "m", DefaultOptions()).Probe(context.Background())
+	_, err := NewClient("https://127.0.0.1:11434/api/bad", "m", llm.DefaultOptions()).Probe(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "invalid Ollama chat endpoint") {
 		t.Fatalf("Probe() error = %v, want the missing /api/chat path refused", err)
 	}
@@ -149,7 +151,7 @@ func TestProbeRequiresTheChatPath(t *testing.T) {
 // The path carries /api/chat on purpose, so the refusal comes from the scheme
 // guard (endpointAllowed) and not the earlier suffix check.
 func TestProbeRefusesAForeignScheme(t *testing.T) {
-	_, err := NewClient("ftp://169.254.169.254/api/chat", "m", DefaultOptions()).Probe(context.Background())
+	_, err := NewClient("ftp://169.254.169.254/api/chat", "m", llm.DefaultOptions()).Probe(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "invalid Ollama chat endpoint") {
 		t.Fatalf("Probe() error = %v, want the foreign scheme refused", err)
 	}
@@ -158,7 +160,7 @@ func TestProbeRefusesAForeignScheme(t *testing.T) {
 // TestProbeRefusesAnUnparseableEndpoint exercises showEndpoint's parse-error
 // return: a value that is not a URL fails the probe before anything is built.
 func TestProbeRefusesAnUnparseableEndpoint(t *testing.T) {
-	_, err := NewClient(":://not a url", "m", DefaultOptions()).Probe(context.Background())
+	_, err := NewClient(":://not a url", "m", llm.DefaultOptions()).Probe(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "invalid Ollama endpoint") {
 		t.Fatalf("Probe() error = %v, want the unparseable endpoint refused", err)
 	}

@@ -16,8 +16,8 @@ import (
 	"testing"
 
 	"github.com/mdabydeen/metron/internal/config"
-	"github.com/mdabydeen/metron/internal/ollama"
-	"github.com/mdabydeen/metron/internal/tools"
+	"github.com/mdabydeen/metron/llm"
+	"github.com/mdabydeen/metron/tools"
 )
 
 // testEnv returns a tools.Env rooted at the test's working directory, so a test
@@ -43,7 +43,7 @@ type fakeStepper struct {
 	resets  int
 	msgs    int
 	bytes   int
-	usage   ollama.Usage
+	usage   llm.Usage
 	calls   int
 
 	advertised  []string
@@ -51,11 +51,11 @@ type fakeStepper struct {
 }
 
 type fakeProber struct {
-	info ollama.ModelInfo
+	info llm.ModelInfo
 	err  error
 }
 
-func (p fakeProber) Probe(context.Context) (ollama.ModelInfo, error) { return p.info, p.err }
+func (p fakeProber) Probe(context.Context) (llm.ModelInfo, error) { return p.info, p.err }
 
 func (f *fakeStepper) Step(ctx context.Context, userPrompt string) (string, error) {
 	f.prompts = append(f.prompts, userPrompt)
@@ -69,7 +69,7 @@ func (f *fakeStepper) Reset() { f.resets++ }
 
 func (f *fakeStepper) HistorySize() (int, int) { return f.msgs, f.bytes }
 
-func (f *fakeStepper) LastUsage() (ollama.Usage, int) { return f.usage, f.calls }
+func (f *fakeStepper) LastUsage() (llm.Usage, int) { return f.usage, f.calls }
 
 func (f *fakeStepper) AdvertisedTools() ([]string, int) { return f.advertised, f.schemaBytes }
 
@@ -587,7 +587,7 @@ type contextStepper struct{}
 func (contextStepper) Step(ctx context.Context, _ string) (string, error) { return "", ctx.Err() }
 func (contextStepper) Reset()                                             {}
 func (contextStepper) HistorySize() (int, int)                            { return 0, 0 }
-func (contextStepper) LastUsage() (ollama.Usage, int)                     { return ollama.Usage{}, 0 }
+func (contextStepper) LastUsage() (llm.Usage, int)                        { return llm.Usage{}, 0 }
 func (contextStepper) AdvertisedTools() ([]string, int)                   { return nil, 0 }
 
 // signallingStepper raises a real SIGINT from inside the turn, which the
@@ -608,7 +608,7 @@ func (signallingStepper) Step(ctx context.Context, _ string) (string, error) {
 }
 func (signallingStepper) Reset()                           {}
 func (signallingStepper) HistorySize() (int, int)          { return 0, 0 }
-func (signallingStepper) LastUsage() (ollama.Usage, int)   { return ollama.Usage{}, 0 }
+func (signallingStepper) LastUsage() (llm.Usage, int)      { return llm.Usage{}, 0 }
 func (signallingStepper) AdvertisedTools() ([]string, int) { return nil, 0 }
 
 func TestStepCancelsTheTurnOnInterrupt(t *testing.T) {
@@ -722,7 +722,7 @@ func TestExampleConfigMatchesDefaults(t *testing.T) {
 
 func TestRunReportsTokenUsage(t *testing.T) {
 	var out bytes.Buffer
-	bot := &fakeStepper{reply: "ok", usage: ollama.Usage{PromptTokens: 1240, GenTokens: 89}, calls: 3}
+	bot := &fakeStepper{reply: "ok", usage: llm.Usage{PromptTokens: 1240, GenTokens: 89}, calls: 3}
 
 	run(context.Background(), replFor("hi\n"), &out, cfgFor("m"), "", testEnv(t), bot, false)
 
@@ -748,7 +748,7 @@ func TestRunWarnsWhenThePromptCrowdsTheContextWindow(t *testing.T) {
 	var out bytes.Buffer
 	cfg := cfgFor("m")
 	cfg.NumCtx = 1000
-	bot := &fakeStepper{reply: "ok", usage: ollama.Usage{PromptTokens: 900, GenTokens: 10}}
+	bot := &fakeStepper{reply: "ok", usage: llm.Usage{PromptTokens: 900, GenTokens: 10}}
 
 	run(context.Background(), replFor("hi\n"), &out, cfg, "", testEnv(t), bot, false)
 
@@ -761,7 +761,7 @@ func TestRunDoesNotWarnBelowTheContextThreshold(t *testing.T) {
 	var out bytes.Buffer
 	cfg := cfgFor("m")
 	cfg.NumCtx = 1000
-	bot := &fakeStepper{reply: "ok", usage: ollama.Usage{PromptTokens: 100, GenTokens: 10}}
+	bot := &fakeStepper{reply: "ok", usage: llm.Usage{PromptTokens: 100, GenTokens: 10}}
 
 	run(context.Background(), replFor("hi\n"), &out, cfg, "", testEnv(t), bot, false)
 
@@ -830,7 +830,7 @@ func TestRunDoctorReportsReadySetup(t *testing.T) {
 	var out, errOut bytes.Buffer
 
 	code := runDoctor(context.Background(), &out, &errOut, cfg, "/tmp/metron.json", nil, testEnv(t),
-		fakeProber{info: ollama.ModelInfo{Capabilities: []string{"completion", "tools"}}})
+		fakeProber{info: llm.ModelInfo{Capabilities: []string{"completion", "tools"}}})
 
 	if code != 0 {
 		t.Fatalf("runDoctor() = %d, want 0; output: %s", code, out.String())
@@ -850,7 +850,7 @@ func TestRunDoctorReportsEveryIssue(t *testing.T) {
 	var out, errOut bytes.Buffer
 
 	code := runDoctor(context.Background(), &out, &errOut, cfgFor("plain-model"), "", nil, testEnv(t),
-		fakeProber{info: ollama.ModelInfo{Capabilities: []string{"completion"}}})
+		fakeProber{info: llm.ModelInfo{Capabilities: []string{"completion"}}})
 
 	if code != 1 {
 		t.Fatalf("runDoctor() = %d, want 1; output: %s", code, out.String())
@@ -882,7 +882,7 @@ func TestRunDoctorAnnouncesANonLoopbackEndpoint(t *testing.T) {
 
 	var out, errOut bytes.Buffer
 	runDoctor(context.Background(), &out, &errOut, cfg, "", nil, testEnv(t),
-		fakeProber{info: ollama.ModelInfo{Capabilities: []string{"tools"}}})
+		fakeProber{info: llm.ModelInfo{Capabilities: []string{"tools"}}})
 	// The notice is a warning, not a failing check, so it must not appear on the
 	// line-oriented stdout and must not change a result that a missing git repo
 	// already decided. The doctor's "ollama: ok" line legitimately echoes the
@@ -1324,7 +1324,7 @@ func TestRunDoctorEmitsCapabilityWarnings(t *testing.T) {
 	warnings := []string{"auto_approve_patches is enabled", "allowed_commands is non-empty"}
 
 	code := runDoctor(context.Background(), &out, &errOut, cfgFor("m"), "/tmp/metron.json", warnings, testEnv(t),
-		fakeProber{info: ollama.ModelInfo{Capabilities: []string{"tools"}}})
+		fakeProber{info: llm.ModelInfo{Capabilities: []string{"tools"}}})
 
 	if code != 1 {
 		t.Fatalf("runDoctor() = %d, want 1 (no tools on PATH)", code)
