@@ -59,6 +59,8 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 
 - Extreme line numbers could overflow the `view_slice` limit and return a whole file.
 - `run_command` could hang past its timeout if a background process kept the output open.
+- `apply_patch` accepts a patch without a final newline.
+- `apply_patch` checks the paths git will write, not only the ones in the patch headers.
 - `find_symbol` reported every kind as `sym` with real Universal Ctags output.
 - The ctags index no longer follows symlinks out of the project.
 

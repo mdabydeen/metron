@@ -12,23 +12,28 @@ import (
 //
 // The path boundary is enforced before git ever runs: every file the diff
 // names -- across diff --git, rename, copy, and --- / +++ headers -- is
-// checked to land inside the project. git apply --check remains the backstop.
+// checked to land inside the project. After the dry run the same check is made
+// on the paths git itself says it will write, because git drops the first
+// component of a header path whatever it is called: "x/src/a.go" is src/a.go.
 //
 // Patch failures come back as *text* rather than as a Go error, so the model
 // can read git's complaint and correct the diff itself. Only a missing git
 // binary is a real error, since that is an environment fault.
 func (e Env) ApplyPatch(diff string) (string, error) {
+	// Models often leave out the final newline, and git then calls the patch
+	// corrupt.
+	if !strings.HasSuffix(diff, "\n") {
+		diff += "\n"
+	}
+
 	// git apply already refuses the obvious escapes -- it rejects paths
 	// containing "..", refuses to follow a symlinked directory out of the tree,
 	// and treats a leading "/" as relative to the tree rather than to the
 	// filesystem. This check is not making up for a hole in git; it makes the
 	// boundary metron's own, stated in metron's own terms, so it still holds if
 	// a future flag (--unsafe-paths, say) or a different backend loosens git's.
-	for _, target := range patchTargets(diff) {
-		if _, err := e.resolve(target); err != nil {
-			return fmt.Sprintf("Patch rejected: %v. Do not retry this path; "+
-				"patch a file inside the project instead.", err), nil
-		}
+	if refusal := e.refusePaths(patchTargets(diff)); refusal != "" {
+		return refusal, nil
 	}
 
 	// 1. Dry run verification
@@ -44,6 +49,14 @@ func (e Env) ApplyPatch(diff string) (string, error) {
 		return fmt.Sprintf("Patch dry-run failed:\n%s\nVerify target paths and line numbers.", string(out)), nil
 	}
 
+	written, err := e.patchedPaths(diff)
+	if err != nil {
+		return fmt.Sprintf("Patch rejected: git could not list the files it changes: %v", err), nil
+	}
+	if refusal := e.refusePaths(written); refusal != "" {
+		return refusal, nil
+	}
+
 	// 2. Real application
 	applyCmd := exec.Command("git", "apply", "-")
 	applyCmd.Dir = e.Root
@@ -53,6 +66,37 @@ func (e Env) ApplyPatch(diff string) (string, error) {
 	}
 
 	return "Patch successfully applied to working tree.", nil
+}
+
+// refusePaths returns a message for the model if any path is off limits, or "".
+func (e Env) refusePaths(paths []string) string {
+	for _, path := range paths {
+		if _, err := e.resolve(path); err != nil {
+			return fmt.Sprintf("Patch rejected: %v. Do not retry this path; "+
+				"patch a file inside the project instead.", err)
+		}
+	}
+	return ""
+}
+
+// patchedPaths asks git which files the diff writes. Each -z record is
+// "added<tab>deleted<tab>path". A rename lists only its new path; the old one is
+// named in a header patchTargets reads.
+func (e Env) patchedPaths(diff string) ([]string, error) {
+	cmd := exec.Command("git", "apply", "--numstat", "-z", "-")
+	cmd.Dir = e.Root
+	cmd.Stdin = strings.NewReader(diff)
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	for _, record := range strings.Split(string(out), "\x00") {
+		if fields := strings.SplitN(record, "\t", 3); len(fields) == 3 {
+			paths = append(paths, fields[2])
+		}
+	}
+	return paths, nil
 }
 
 // patchTargets extracts the files a unified diff claims to touch. It reads every
@@ -68,6 +112,13 @@ func patchTargets(diff string) []string {
 	// --no-prefix diff has neither, so this is a trim, not a requirement); an
 	// empty path or /dev/null -- the old side of a creation or deletion -- is
 	// dropped.
+	// Rename and copy lines carry no such prefix, so a directory that really is
+	// called a or b is kept there.
+	exact := func(path string) {
+		if path != "" && path != "/dev/null" {
+			targets = append(targets, path)
+		}
+	}
 	add := func(raw string) {
 		path := strings.TrimSpace(raw)
 		for _, p := range []string{"a/", "b/"} {
@@ -76,9 +127,7 @@ func patchTargets(diff string) []string {
 				break
 			}
 		}
-		if path != "" && path != "/dev/null" {
-			targets = append(targets, path)
-		}
+		exact(path)
 	}
 
 	for _, line := range strings.Split(diff, "\n") {
@@ -90,13 +139,13 @@ func patchTargets(diff string) []string {
 			}
 		// git spells a rename out with a named source and target line.
 		case strings.HasPrefix(line, "rename from "):
-			add(gitPath(strings.TrimPrefix(line, "rename from ")))
+			exact(gitPath(strings.TrimPrefix(line, "rename from ")))
 		case strings.HasPrefix(line, "rename to "):
-			add(gitPath(strings.TrimPrefix(line, "rename to ")))
+			exact(gitPath(strings.TrimPrefix(line, "rename to ")))
 		case strings.HasPrefix(line, "copy from "):
-			add(gitPath(strings.TrimPrefix(line, "copy from ")))
+			exact(gitPath(strings.TrimPrefix(line, "copy from ")))
 		case strings.HasPrefix(line, "copy to "):
-			add(gitPath(strings.TrimPrefix(line, "copy to ")))
+			exact(gitPath(strings.TrimPrefix(line, "copy to ")))
 		case strings.HasPrefix(line, "--- "):
 			// A header may carry a timestamp after a tab; the path stops there.
 			add(gitPath(strings.TrimPrefix(line, "--- ")))
