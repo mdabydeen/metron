@@ -56,7 +56,7 @@ jobs:
       - name: Explore the whole suite
         if: always()
         continue-on-error: true
-        run: go test ./... 2>&1 | Select-String -Pattern '^(--- FAIL|ok|FAIL|panic)'
+        run: go test ./...
 
   test:
     name: Full suite
