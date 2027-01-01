@@ -56,6 +56,10 @@ func applyProjectPolicy(cfg *Config, source Source) []string {
 			cfg.VerificationCommands = []string{}
 			warnings = append(warnings, "project .metron.json requested verification_commands; ignored -- set METRON_ALLOW_PROJECT_COMMANDS to permit them")
 		}
+		if cfg.SystemPromptExtra != "" {
+			cfg.SystemPromptExtra = ""
+			warnings = append(warnings, "project .metron.json set system_prompt_extra; ignored -- put project conventions in METRON.md")
+		}
 		if cfg.SaveSessions {
 			cfg.SaveSessions = false
 			warnings = append(warnings, "project .metron.json requested save_sessions; ignored -- set it in your own config")

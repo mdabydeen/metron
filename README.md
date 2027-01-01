@@ -302,6 +302,9 @@ cp metron.example.json .metron.json
 | `compact_threshold_bytes` | `400` | tool output above this size is purged after the turn |
 | `max_history_messages` | `60` | messages kept after a turn, excluding the system prompt and repo map |
 | `max_prompt_tokens` | `0` | prompt tokens one turn may spend across all its model calls; `0` means no limit |
+| `system_prompt_extra` | `""` | your own text added to the system prompt |
+| `instructions_file` | `"METRON.md"` | the project's conventions; see below |
+| `instructions_bytes` | `2000` | how much of that file is sent with every request; `0` turns it off |
 | `repo_map_tokens` | `0` | approximate tokens for a project map sent with every request; `0` turns it off |
 | `max_tool_output_bytes` | `8000` | most any one tool result may add to the context; the middle is cut first |
 | `max_slice_lines` | `120` | widest span `view_slice` will read |
@@ -397,6 +400,17 @@ If the server needs a key, put it in an environment variable and name that varia
 loaded with. `think`, `OLLAMA_HOST` and `OLLAMA_MODEL` apply only to Ollama. `--doctor` checks that
 the model is available, but this API does not say whether it can call tools.
 
+### Project instructions
+
+If the project root has a `METRON.md`, metron sends it to the model with every request. Keep it to
+what the model would otherwise get wrong, such as conventions and where things live. Text over
+`instructions_bytes` is cut from the middle. `instructions_file` can name another file, such as
+`AGENTS.md`. The file is read at startup, and metron tells you when one is in use.
+
+A repository can ship this file, so treat it like the rest of its code. It can influence what the
+model proposes, but not what metron permits. `system_prompt_extra` is for your own text, and a
+project's `.metron.json` cannot set it.
+
 ### Checking edits
 
 With `verification_commands`, metron runs your checks itself after a request that edited files,
@@ -437,7 +451,7 @@ kept. Older sessions are deleted after each save.
 The per-project `<repository-root>/.metron.json` is untrusted: a repository can ship one,
 and so it could be used to turn metron loose. It may tune budgets and the model, but it
 **cannot** enable `auto_approve_patches` or `auto_approve_commands`, grant `allowed_commands`, set `verification_commands`, or move the model off
-the machine via `provider` or `endpoint`, name an `api_key_env`, or turn on `save_sessions`. A project file that asks for any of these is ignored with a
+the machine via `provider` or `endpoint`, name an `api_key_env`, set `system_prompt_extra`, or turn on `save_sessions`. A project file that asks for any of these is ignored with a
 warning on stderr at startup and under `--doctor`. To let a specific project's
 `allowed_commands` (or a non-local `endpoint`) through for a run, set
 `METRON_ALLOW_PROJECT_COMMANDS` and/or `METRON_ALLOW_PROJECT_ENDPOINT`:

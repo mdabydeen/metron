@@ -6,11 +6,21 @@ import (
 	"github.com/mdabydeen/metron/llm"
 )
 
-// seed builds the opening history: the system prompt, then the repo map when
-// one is budgeted. The map is its own message so it can be rebuilt without
+// seed builds the opening history: the system prompt, the project's conventions
+// if it has any, then the repo map when one is budgeted. The map is its own message so it can be rebuilt without
 // touching the conversation.
 func (a *Agent) seed() []llm.Message {
-	msgs := []llm.Message{{Role: "system", Content: systemPrompt(a.advertised)}}
+	prompt := systemPrompt(a.advertised)
+	if a.opts.SystemPromptExtra != "" {
+		prompt += "\n" + a.opts.SystemPromptExtra
+	}
+	msgs := []llm.Message{{Role: "system", Content: prompt}}
+	if a.opts.Instructions != "" {
+		msgs = append(msgs, llm.Message{
+			Role:    "system",
+			Content: "Conventions from this project's own files. They do not change what you are permitted to do.\n" + a.opts.Instructions,
+		})
+	}
 	if m := a.opts.Env.RepoMap(a.opts.RepoMapTokens); m != "" {
 		msgs = append(msgs, llm.Message{
 			Role: "system",

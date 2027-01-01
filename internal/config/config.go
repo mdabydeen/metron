@@ -61,6 +61,14 @@ type Config struct {
 	// model calls. Zero means no limit.
 	MaxPromptTokens int `json:"max_prompt_tokens"`
 
+	// SystemPromptExtra is the operator's own addition to the system prompt.
+	SystemPromptExtra string `json:"system_prompt_extra"`
+
+	// InstructionsFile holds the project's conventions. Up to InstructionsBytes
+	// of it are sent with every request. Zero turns it off.
+	InstructionsFile  string `json:"instructions_file"`
+	InstructionsBytes int    `json:"instructions_bytes"`
+
 	// RepoMapTokens budgets a project summary sent with every request. Zero
 	// turns it off.
 	RepoMapTokens int `json:"repo_map_tokens"`
@@ -150,6 +158,8 @@ func Defaults() Config {
 		DisabledTools:      []string{},
 
 		EditFormat:            tools.FormatDiff,
+		InstructionsFile:      "METRON.md",
+		InstructionsBytes:     2000,
 		AllowedCommands:       []string{},
 		VerificationCommands:  []string{},
 		MaxRepairAttempts:     1,
@@ -358,6 +368,9 @@ func (c Config) Validate() error {
 	}
 	if c.MaxPromptTokens < 0 {
 		problems = append(problems, fmt.Sprintf("max_prompt_tokens must be >= 0 (got %d)", c.MaxPromptTokens))
+	}
+	if c.InstructionsBytes < 0 {
+		problems = append(problems, fmt.Sprintf("instructions_bytes must be >= 0 (got %d)", c.InstructionsBytes))
 	}
 	if c.RepoMapTokens < 0 {
 		problems = append(problems, fmt.Sprintf("repo_map_tokens must be >= 0 (got %d)", c.RepoMapTokens))
