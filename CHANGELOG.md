@@ -32,6 +32,8 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 - `repo_map_tokens` gives the model a map of the project at the start of a session: the files
   with the most recent commits first, with their Go symbols. Excluded files are left out, and
   `/map` rebuilds it. Off by default, since it is paid for on every request.
+- `/undo` reverses the edits from the last request that made any. It never overwrites a file that
+  changed since.
 - Conversations can be saved and continued: `save_sessions`, `/save`, `/sessions`, `--resume ID`
   and `--resume-last`. Off by default, and a project file cannot turn it on. Saved files leave
   out tool results.
@@ -59,6 +61,8 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 
 - Extreme line numbers could overflow the `view_slice` limit and return a whole file.
 - `run_command` could hang past its timeout if a background process kept the output open.
+- `apply_patch` drops the symbol index, so `find_symbol` no longer reports old line numbers after
+  a patch.
 - `apply_patch` accepts a patch without a final newline.
 - `apply_patch` checks the paths git will write, not only the ones in the patch headers.
 - `find_symbol` reported every kind as `sym` with real Universal Ctags output.

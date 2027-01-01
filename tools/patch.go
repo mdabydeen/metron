@@ -2,6 +2,7 @@ package tools
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -57,6 +58,14 @@ func (e Env) ApplyPatch(diff string) (string, error) {
 		return refusal, nil
 	}
 
+	// The list leaves out the old name of a renamed file.
+	for _, line := range strings.Split(diff, "\n") {
+		if old, ok := strings.CutPrefix(line, "rename from "); ok {
+			written = append(written, gitPath(old))
+		}
+	}
+	done := e.recordEdit(written)
+
 	// 2. Real application
 	applyCmd := exec.Command("git", "apply", "-")
 	applyCmd.Dir = e.Root
@@ -65,6 +74,9 @@ func (e Env) ApplyPatch(diff string) (string, error) {
 		return fmt.Sprintf("Patch application failed:\n%s", string(out)), nil
 	}
 
+	done()
+	// The symbol index describes the files as they were.
+	_ = os.Remove(e.tagsFile())
 	return "Patch successfully applied to working tree.", nil
 }
 
