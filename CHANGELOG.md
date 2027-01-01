@@ -16,6 +16,16 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
   `METRON_ALLOW_PROJECT_ENDPOINT` environment variable. An operator's own
   `OLLAMA_HOST` override is always honoured.
 
+### Added
+
+- A `think` setting controls reasoning on models that support it: `off`, `on`, or a
+  level (`low`, `medium`, `high`, `xhigh`). Unset, it is not sent and the model's own
+  default applies, so existing configurations behave as before.
+- A reply that stops at `max_output_tokens` with no answer and no tool call is reported
+  as an error instead of an empty answer. Reasoning models can spend the whole budget
+  thinking, which previously produced a blank reply.
+- `--doctor` warns when `think` is set for a model that does not advertise `thinking`.
+
 ### Fixed
 
 - A streamed Ollama error now stops the turn before the agent can act on tool calls

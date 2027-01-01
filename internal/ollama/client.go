@@ -43,6 +43,10 @@ type ChatRequest struct {
 	Tools    []Tool         `json:"tools,omitempty"`
 	Stream   bool           `json:"stream"`
 	Options  map[string]any `json:"options,omitempty"`
+	// Think is omitted unless the operator set it. Reasoning models think by
+	// default, and the right setting differs per model: a bool for models that
+	// can switch thinking off, a level name for those that grade it.
+	Think any `json:"think,omitempty"`
 }
 
 type ChatResponse struct {
@@ -53,6 +57,10 @@ type ChatResponse struct {
 	// bounding that number, so it is measured rather than discarded.
 	PromptEvalCount int `json:"prompt_eval_count"`
 	EvalCount       int `json:"eval_count"`
+	// DoneReason is "stop" for a finished reply and "length" when the model ran
+	// into num_predict. A reasoning model that spends its whole budget thinking
+	// returns "length" with no content, which must not be mistaken for an answer.
+	DoneReason string `json:"done_reason"`
 }
 
 // Usage is the token cost of one model call.
@@ -71,6 +79,9 @@ func (u *Usage) Add(other Usage) {
 type Reply struct {
 	Message
 	Usage Usage
+	// Truncated reports that generation stopped at the output budget rather
+	// than at the end of the reply.
+	Truncated bool
 }
 
 // Options carries the per-request generation settings, the idle timeout and
@@ -93,6 +104,11 @@ type Options struct {
 	// Sink receives content as it arrives while streaming. nil discards it --
 	// the assembled reply is returned either way.
 	Sink io.Writer
+
+	// Think is sent as the request's think field when non-nil: false or true
+	// for models that switch reasoning on and off, or a level such as "low" for
+	// models that grade it. nil leaves the choice to the model.
+	Think any
 }
 
 // DefaultOptions matches metron's built-in configuration.
@@ -230,6 +246,7 @@ func (c *Client) Chat(ctx context.Context, messages []Message, tools []Tool) (*R
 			"num_ctx":     c.opts.NumCtx,
 			"num_predict": c.opts.MaxOutputTokens,
 		},
+		Think: c.opts.Think,
 	}
 
 	payload, err := json.Marshal(reqBody)
@@ -332,5 +349,6 @@ func replyFrom(resp ChatResponse, msg Message) *Reply {
 			PromptTokens: resp.PromptEvalCount,
 			GenTokens:    resp.EvalCount,
 		},
+		Truncated: resp.DoneReason == "length",
 	}
 }

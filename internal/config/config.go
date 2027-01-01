@@ -37,6 +37,13 @@ type Config struct {
 	// context and tool philosophy.
 	MaxOutputTokens int `json:"max_output_tokens"`
 
+	// Think controls reasoning on models that support it. "" -- the default --
+	// sends nothing and leaves the model's own default in place. "off" and "on"
+	// switch reasoning off and on; "low", "medium", "high" and "xhigh" grade it
+	// for models that offer levels. Reasoning tokens count against
+	// max_output_tokens, so a low budget with thinking on can leave no answer.
+	Think string `json:"think"`
+
 	// Agent loop
 	MaxTurns           int `json:"max_turns"`
 	CompactThreshold   int `json:"compact_threshold_bytes"`
@@ -79,6 +86,7 @@ func Defaults() Config {
 		TopP:               0.95,
 		NumCtx:             16384,
 		MaxOutputTokens:    4096,
+		Think:              "",
 		MaxTurns:           10,
 		CompactThreshold:   400,
 		MaxHistoryMessages: 60,
@@ -342,6 +350,9 @@ func (c Config) Validate() error {
 			problems = append(problems, fmt.Sprintf("%s must be > 0 (got %d)", check.name, check.val))
 		}
 	}
+	if _, err := ThinkSetting(c.Think); err != nil {
+		problems = append(problems, err.Error())
+	}
 	if c.Temperature < 0 {
 		problems = append(problems, fmt.Sprintf("temperature must be >= 0 (got %v)", c.Temperature))
 	}
@@ -367,4 +378,27 @@ func (c Config) Validate() error {
 		return fmt.Errorf("invalid config: %s", strings.Join(problems, "; "))
 	}
 	return nil
+}
+
+// thinkLevels are the think values metron accepts, besides "" for the model's
+// default. Whether a particular model accepts a particular level is the
+// server's call; doctor reports it when the model advertises no thinking.
+var thinkLevels = []string{"low", "medium", "high", "xhigh"}
+
+// ThinkSetting converts the configured think value into what Ollama's think
+// field takes: nil to omit it, a bool for "on"/"off", or the level name.
+func ThinkSetting(value string) (any, error) {
+	switch v := strings.ToLower(strings.TrimSpace(value)); {
+	case v == "":
+		return nil, nil
+	case v == "off":
+		return false, nil
+	case v == "on":
+		return true, nil
+	case slices.Contains(thinkLevels, v):
+		return v, nil
+	default:
+		return nil, fmt.Errorf(`think must be "", "off", "on", or one of %s (got %q)`,
+			strings.Join(thinkLevels, ", "), value)
+	}
 }
