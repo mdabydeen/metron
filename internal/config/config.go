@@ -101,6 +101,13 @@ type Config struct {
 	CommandTimeoutSeconds int `json:"command_timeout_seconds"`
 	MaxCommandOutputBytes int `json:"max_command_output_bytes"`
 
+	// Sessions. SaveSessions writes each conversation to .metron/sessions. The
+	// limits bound one saved session and how many are kept, and for how long.
+	SaveSessions      bool `json:"save_sessions"`
+	SessionMaxBytes   int  `json:"session_max_bytes"`
+	SessionMaxCount   int  `json:"session_max_count"`
+	SessionMaxAgeDays int  `json:"session_max_age_days"`
+
 	// Safety
 	AutoApprovePatches bool `json:"auto_approve_patches"`
 }
@@ -142,6 +149,9 @@ func Defaults() Config {
 		MaxCommandOutputBytes: 4000,
 
 		AutoApprovePatches: false,
+		SessionMaxBytes:    4 << 20,
+		SessionMaxCount:    50,
+		SessionMaxAgeDays:  30,
 	}
 }
 
@@ -294,6 +304,9 @@ func LoadFrom(projectRoot string) (Result, error) {
 	return result, nil
 }
 
+// maxSessionAgeDays keeps the limit well inside what a time.Duration can hold.
+const maxSessionAgeDays = 3650
+
 // Validate rejects settings that would make the agent misbehave rather than
 // merely perform differently.
 func (c Config) Validate() error {
@@ -305,6 +318,9 @@ func (c Config) Validate() error {
 		problems = append(problems, "model must not be empty")
 	}
 	problems = append(problems, c.providerProblems()...)
+	if c.SessionMaxAgeDays > maxSessionAgeDays {
+		problems = append(problems, fmt.Sprintf("session_max_age_days must be <= %d (got %d)", maxSessionAgeDays, c.SessionMaxAgeDays))
+	}
 	for _, check := range []struct {
 		name string
 		val  int
@@ -323,6 +339,9 @@ func (c Config) Validate() error {
 		{"list_max_entries", c.ListMaxEntries},
 		{"command_timeout_seconds", c.CommandTimeoutSeconds},
 		{"max_command_output_bytes", c.MaxCommandOutputBytes},
+		{"session_max_bytes", c.SessionMaxBytes},
+		{"session_max_count", c.SessionMaxCount},
+		{"session_max_age_days", c.SessionMaxAgeDays},
 	} {
 		if check.val <= 0 {
 			problems = append(problems, fmt.Sprintf("%s must be > 0 (got %d)", check.name, check.val))

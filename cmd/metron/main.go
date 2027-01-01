@@ -27,6 +27,10 @@ const helpText = `Commands:
   /history show how much conversation is being carried
   /budget  show the per-turn token limit; /budget 8000 sets it, /budget off removes it
   /map     rebuild the repo map, keeping the conversation
+  /save    save this conversation now
+  /sessions list saved sessions
+  /delete-session <id>  delete one
+  /prune-sessions       delete sessions past the configured limits
   /tags    rebuild the ctags symbol index for the current directory
   /exit    quit (also: exit, quit, Ctrl-D)
 
@@ -64,6 +68,8 @@ type flags struct {
 	prompt      string
 	yes         bool
 	doctor      bool
+	resume      string
+	resumeLast  bool
 	showVersion bool
 }
 
@@ -76,6 +82,8 @@ func parseFlags(args []string, errOut io.Writer) (f flags, code int, ok bool) {
 	fs.StringVar(&f.prompt, "prompt", "", "run one request non-interactively and exit")
 	fs.BoolVar(&f.yes, "yes", false, "apply patches without asking (required by -p to edit files)")
 	fs.BoolVar(&f.doctor, "doctor", false, "check configuration, dependencies, endpoint and model, then exit")
+	fs.StringVar(&f.resume, "resume", "", "continue the saved session with this id")
+	fs.BoolVar(&f.resumeLast, "resume-last", false, "continue the most recent saved session")
 	fs.BoolVar(&f.showVersion, "version", false, "print the version and exit")
 	fs.Usage = func() {
 		fmt.Fprintf(errOut, "usage: metron [flags]\n\nRun from the root of the repository you want to work on.\n\n")
@@ -197,7 +205,16 @@ func runMain(args []string, in io.Reader, out, errOut io.Writer) int {
 	default:
 		opts.Approve = func(kind, preview string) bool { return approve(out, scanner, kind, preview) }
 	}
-	bot := agent.New(client, opts)
+	bot := newRecorder(agent.New(client, opts), env.Root, cfg, errOut)
+	// One-shot mode keeps stdout for the answer alone.
+	notices := out
+	if f.prompt != "" {
+		notices = errOut
+	}
+	if err := bot.resume(notices, f); err != nil {
+		fmt.Fprintf(errOut, "\033[31mcannot resume: %v\033[0m\n", err)
+		return 1
+	}
 
 	if f.prompt != "" {
 		return oneShot(context.Background(), out, errOut, env, bot, f.prompt)
@@ -390,6 +407,9 @@ func command(out io.Writer, input string, cfg config.Config, cfgPath string, env
 	default:
 		if arg, ok := strings.CutPrefix(input, "/budget"); ok && (arg == "" || arg[0] == ' ') {
 			budgetCommand(out, strings.TrimSpace(arg), bot)
+			break
+		}
+		if s, ok := bot.(*recorder); ok && s.sessionCommand(out, input) {
 			break
 		}
 		if strings.HasPrefix(input, "/") {

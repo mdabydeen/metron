@@ -204,6 +204,8 @@ written to disk.
 | --- | --- |
 | `-p`, `--prompt` | run one request non-interactively and exit |
 | `--yes` | apply patches without asking (required by `-p` to edit files) |
+| `--resume ID` | continue a saved session |
+| `--resume-last` | continue the most recent saved session |
 | `--doctor` | check dependencies, Ollama connectivity and model tool support, then exit |
 | `--version` | print the version and exit |
 | `-h` | list the flags |
@@ -218,6 +220,8 @@ written to disk.
 | `/history` | show how many messages and bytes the session is carrying |
 | `/budget` | show the per-turn token limit; `/budget 8000` sets it, `/budget off` removes it |
 | `/map` | rebuild the repo map, keeping the conversation |
+| `/save`, `/sessions` | save this conversation now; list saved sessions |
+| `/delete-session ID`, `/prune-sessions` | delete one session; delete those past the limits |
 | `/tags` | rebuild the ctags index — do this after a big refactor |
 | `/exit` | quit (also `exit`, `quit`, `/quit`, or Ctrl-D) |
 
@@ -375,12 +379,26 @@ If the server needs a key, put it in an environment variable and name that varia
 loaded with. `think`, `OLLAMA_HOST` and `OLLAMA_MODEL` apply only to Ollama. `--doctor` checks that
 the model is available, but this API does not say whether it can call tools.
 
+### Saving sessions
+
+With `"save_sessions": true`, each conversation is written to `.metron/sessions` after every turn.
+`/save` writes the current one without the setting. Continue one with `--resume ID` or
+`--resume-last`.
+
+Saved files hold what you and the model wrote, which can include code the model quoted. Tool
+results and edits are left out, so a resumed session reads files again. metron warns if the code
+has changed since, and refuses a session from another project. Files are readable only by you and
+ignored by git.
+
+`session_max_bytes` (4 MiB), `session_max_count` (50) and `session_max_age_days` (30) limit what is
+kept. Older sessions are deleted after each save.
+
 ### Trusting a project's config
 
 The per-project `<repository-root>/.metron.json` is untrusted: a repository can ship one,
 and so it could be used to turn metron loose. It may tune budgets and the model, but it
 **cannot** enable `auto_approve_patches`, grant `allowed_commands`, or move the model off
-the machine via `provider` or `endpoint`, or name an `api_key_env`. A project file that asks for any of these is ignored with a
+the machine via `provider` or `endpoint`, name an `api_key_env`, or turn on `save_sessions`. A project file that asks for any of these is ignored with a
 warning on stderr at startup and under `--doctor`. To let a specific project's
 `allowed_commands` (or a non-local `endpoint`) through for a run, set
 `METRON_ALLOW_PROJECT_COMMANDS` and/or `METRON_ALLOW_PROJECT_ENDPOINT`:
@@ -543,6 +561,7 @@ time-of-check-to-time-of-use risk, as described in [SECURITY.md](SECURITY.md).
 ```
 cmd/metron/main.go   REPL and commands. No conversation state lives here.
 internal/config      Settings: defaults, JSON file, environment, validation.
+internal/session     Saved conversations.
 internal/repomap     The ranked project map behind repo_map_tokens.
 llm                  Provider-neutral types shared by the agent and the client.
 ollama               HTTP client for Ollama's /api/chat.
@@ -708,7 +727,7 @@ and not to retry, it tried once, fell back to `view_slice`, and finished the job
 - No built-in fallback if `rg` is missing, or if a compatible `ctags` is missing on a project
   without Go source; the affected tools are withheld and the startup check warns you.
 - `.tags` is built once and never invalidated automatically — use `/tags`.
-- Conversation history is lost when you exit.
+- Conversation history is lost when you exit, unless `save_sessions` is on or you use `/save`.
 - Command execution must be explicitly allowlisted, so the default configuration cannot run
   tests after an edit.
 

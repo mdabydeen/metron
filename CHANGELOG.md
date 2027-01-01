@@ -32,6 +32,9 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 - `repo_map_tokens` gives the model a map of the project at the start of a session: the files
   with the most recent commits first, with their Go symbols. Excluded files are left out, and
   `/map` rebuilds it. Off by default, since it is paid for on every request.
+- Conversations can be saved and continued: `save_sessions`, `/save`, `/sessions`, `--resume ID`
+  and `--resume-last`. Off by default, and a project file cannot turn it on. Saved files leave
+  out tool results.
 - `"provider": "openai"` connects to any OpenAI-compatible server, such as llama.cpp, LM Studio
   or vLLM. `api_key_env` names the environment variable holding the key. A project file cannot
   choose the provider without your opt-in, and can never name a key.

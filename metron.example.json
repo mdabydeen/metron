@@ -35,5 +35,10 @@
   "command_timeout_seconds": 120,
   "max_command_output_bytes": 4000,
 
+  "save_sessions": false,
+  "session_max_bytes": 4194304,
+  "session_max_count": 50,
+  "session_max_age_days": 30,
+
   "auto_approve_patches": false
 }
