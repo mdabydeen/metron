@@ -65,6 +65,7 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 - Windows builds, with Windows checks in CI. A command that times out there now takes its child
   processes with it.
 - `make bench` measures how well a model completes ten small editing tasks through metron.
+- A VS Code extension in `editors/vscode` runs metron on the selected code.
 - `/undo` reverses the edits from the last request that made any. It never overwrites a file that
   changed since.
 - Conversations can be saved and continued: `save_sessions`, `/save`, `/sessions`, `--resume ID`

@@ -214,7 +214,8 @@ startup, such as a bad config, is reported on stderr only.
 
 `--version` prints the build stamp; `-h` lists the flags.
 
-**From an editor.** `--input-json` reads the request from stdin, with an optional selection and
+**From an editor.** There is a small [VS Code extension](editors/vscode/README.md). For others,
+`--input-json` reads the request from stdin, with an optional selection and
 diagnostics, and works like `-p` otherwise:
 
 ```bash
