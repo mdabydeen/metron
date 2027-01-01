@@ -121,6 +121,7 @@ type Config struct {
 	// Sessions. SaveSessions writes each conversation to .metron/sessions. The
 	// limits bound one saved session and how many are kept, and for how long.
 	SaveSessions      bool `json:"save_sessions"`
+	SaveStats         bool `json:"save_stats"`
 	SessionMaxBytes   int  `json:"session_max_bytes"`
 	SessionMaxCount   int  `json:"session_max_count"`
 	SessionMaxAgeDays int  `json:"session_max_age_days"`

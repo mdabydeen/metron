@@ -30,11 +30,14 @@ type recorder struct {
 	store   session.Store
 	model   string
 	enabled bool
+	stats   bool
 	errOut  io.Writer
 
 	id      string
 	started time.Time
 	warned  bool // a failing save is reported once, not on every turn
+
+	statsWarned bool
 }
 
 func newRecorder(bot conversation, root string, cfg config.Config, errOut io.Writer) *recorder {
@@ -48,6 +51,7 @@ func newRecorder(bot conversation, root string, cfg config.Config, errOut io.Wri
 		},
 		model:   cfg.Model,
 		enabled: cfg.SaveSessions,
+		stats:   cfg.SaveStats,
 		errOut:  errOut,
 	}
 	r.begin()
@@ -63,7 +67,14 @@ func (r *recorder) begin() {
 // Step runs a turn and saves the conversation, also when the turn failed. A
 // failed save never ends the conversation.
 func (r *recorder) Step(ctx context.Context, prompt string) (string, error) {
+	started := time.Now()
 	answer, err := r.conversation.Step(ctx, prompt)
+	if r.stats {
+		if statsErr := r.recordRun(started, err); statsErr != nil && !r.statsWarned {
+			r.statsWarned = true
+			fmt.Fprintf(r.errOut, "\033[33mwarning: statistics not saved: %v\033[0m\n", statsErr)
+		}
+	}
 	if r.enabled {
 		if saveErr := r.save(); saveErr != nil && !r.warned {
 			r.warned = true
@@ -123,6 +134,12 @@ func (r *recorder) sessionCommand(out io.Writer, input string) bool {
 	case "/save":
 		if err = r.save(); err == nil {
 			fmt.Fprintf(out, "Saved. Continue it later with: metron --resume %s\n", r.id)
+		}
+	case "/stats":
+		err = r.showStats(out)
+	case "/clear-stats":
+		if err = r.store.ClearRuns(); err == nil {
+			fmt.Fprintln(out, "Statistics cleared.")
 		}
 	case "/sessions":
 		err = r.list(out)

@@ -234,6 +234,7 @@ disk only if you [save it](#saving-sessions).
 | `/reset` | clear the conversation history, keeping the system prompt |
 | `/history` | show how many messages and bytes the session is carrying |
 | `/model [NAME]` | list the model profiles, or switch to one in a new conversation |
+| `/stats`, `/clear-stats` | show totals per model, or delete them |
 | `/undo` | reverse the edits from the last request that made any |
 | `/budget` | show the per-turn token limit; `/budget 8000` sets it, `/budget off` removes it |
 | `/map` | rebuild the repo map, keeping the conversation |
@@ -468,12 +469,19 @@ ignored by git.
 `session_max_bytes` (4 MiB), `session_max_count` (50) and `session_max_age_days` (30) limit what is
 kept. Older sessions are deleted after each save.
 
+### Statistics
+
+With `save_stats` on, metron records each request's model, duration, token counts, whether it
+completed and whether your checks passed. It never records prompts, paths or answers. `/stats`
+shows totals per model and `/clear-stats` deletes them. They stay in `.metron/sessions` in the
+project, and the oldest are dropped past 1 MiB.
+
 ### Trusting a project's config
 
 The per-project `<repository-root>/.metron.json` is untrusted: a repository can ship one,
 and so it could be used to turn metron loose. It may tune budgets and the model, but it
 **cannot** enable `auto_approve_patches` or `auto_approve_commands`, grant `allowed_commands`, set `verification_commands`, or move the model off
-the machine via `provider` or `endpoint`, name an `api_key_env`, set `system_prompt_extra` or `model_profiles`, or turn on `save_sessions`. A project file that asks for any of these is ignored with a
+the machine via `provider` or `endpoint`, name an `api_key_env`, set `system_prompt_extra` or `model_profiles`, or turn on `save_sessions` or `save_stats`. A project file that asks for any of these is ignored with a
 warning on stderr at startup and under `--doctor`. To let a specific project's
 `allowed_commands` (or a non-local `endpoint`) through for a run, set
 `METRON_ALLOW_PROJECT_COMMANDS` and/or `METRON_ALLOW_PROJECT_ENDPOINT`:
