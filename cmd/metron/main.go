@@ -37,7 +37,7 @@ const helpText = `Commands:
   /delete-session <id>  delete one
   /prune-sessions       delete sessions past the configured limits
   /tags    rebuild the ctags symbol index for the current directory
-  /exit    quit (also: exit, quit, Ctrl-D)
+  /exit    quit (also: /quit, exit, quit, Ctrl-D)
 
 Anything else is sent to the model. It can only see your code through
 list_files, find_symbol, search_text and view_slice, and can only change it through
@@ -382,15 +382,22 @@ func run(ctx context.Context, scanner *bufio.Scanner, out io.Writer, cfg config.
 		if input == "" {
 			continue
 		}
-		if next, ok := modelCommand(out, input, cfg, bot, streamed); ok {
-			cfg = next
+		if prompt, ok, err := customCommand(env.Root, input); err != nil {
+			fmt.Fprintf(out, "\033[31mError: %v\033[0m\n", err)
 			continue
-		}
-		if done := command(out, input, cfg, cfgPath, env, bot); done {
-			return
-		}
-		if strings.HasPrefix(input, "/") {
-			continue
+		} else if ok {
+			input = prompt
+		} else {
+			if next, ok := modelCommand(out, input, cfg, bot, streamed); ok {
+				cfg = next
+				continue
+			}
+			if done := command(out, input, cfg, cfgPath, env, bot); done {
+				return
+			}
+			if strings.HasPrefix(input, "/") {
+				continue
+			}
 		}
 
 		if streamed {
@@ -477,7 +484,7 @@ func command(out io.Writer, input string, cfg config.Config, cfgPath string, env
 	case "exit", "quit", "/exit", "/quit":
 		return true
 	case "/help":
-		fmt.Fprintln(out, helpText)
+		fmt.Fprintln(out, helpText+customHelp(env.Root))
 	case "/config":
 		showConfig(out, cfg, cfgPath, bot)
 	case "/reset":
