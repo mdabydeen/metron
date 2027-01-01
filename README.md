@@ -263,6 +263,23 @@ disk only if you [save it](#saving-sessions).
 | `/tags` | rebuild the ctags index — do this after a big refactor |
 | `/exit` | quit (also `exit`, `quit`, `/quit`, or Ctrl-D) |
 
+### Your own commands
+
+Save a prompt you use often as `.metron/commands/NAME.md` in the project and run it with `/NAME`.
+Words after the name replace `$ARGUMENTS`, or are added at the end if the file has none:
+
+```bash
+mkdir -p .metron/commands
+echo 'Review $ARGUMENTS for bugs. List each with its line number.' > .metron/commands/review.md
+```
+
+`/review agent/loop.go` then sends that prompt. `/help` lists your commands. Built-in names can't be
+replaced, and the model can't read or write this folder.
+
+You can commit these files to share them, but metron hides `.metron` from git once it saves a
+session or statistics there, so you may need `git add -f`. A repository you cloned can contain
+commands too: read one before you run it. It is only a prompt, so edits still need your approval.
+
 ### A note on `apply_patch`
 
 metron edits your working tree, but not behind your back: it prints the model's diff and waits
