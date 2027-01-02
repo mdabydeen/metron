@@ -774,6 +774,10 @@ time-of-check-to-time-of-use risk, as described in [SECURITY.md](SECURITY.md).
 
 ## Architecture
 
+![Metron routes prompts from the CLI to the agent, which calls the model and runs approved tools against the project.](docs/architecture.png)
+
+[View full size](docs/architecture.png) · [Editable draw.io source](docs/architecture.drawio)
+
 ```
 cmd/metron/main.go   REPL and commands. No conversation state lives here.
 internal/config      Settings: defaults, JSON file, environment, validation.
@@ -797,7 +801,7 @@ Seams are interfaces, so each layer can be driven in isolation: `agent.New` take
 
 `Agent.Step` appends the user message, then iterates at most `max_turns` times:
 
-1. Call the model with the full history and all five tool schemas.
+1. Call the model with the full history and the schemas for the tools available in this session.
 2. Append the reply to history.
 3. If the reply has no tool calls, compact the history and return the reply — done.
 4. Otherwise run every tool call in the reply, appending each result as a `role: "tool"`

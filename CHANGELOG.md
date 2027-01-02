@@ -10,6 +10,7 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 
 ### Added
 
+- A runtime architecture diagram in the README with editable draw.io source.
 - An npm package, `@mdabydeen/metron`, with the released binaries.
 
 ## [0.4.0] — 2027-01-01
