@@ -8,6 +8,10 @@ is pre-1.0, the minor version is bumped for breaking changes to configuration or
 
 ## [Unreleased]
 
+### Added
+
+- An npm package, `@mdabydeen/metron`, with the released binaries.
+
 ## [0.4.0] — 2027-01-01
 
 ### Security
