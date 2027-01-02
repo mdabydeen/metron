@@ -79,6 +79,9 @@ jobs:
       - name: Test the VS Code extension
         run: cd editors/vscode && node --test
 
+      - name: Test the npm launcher
+        run: cd npm && node --test
+
       - name: Verify formatting
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
 

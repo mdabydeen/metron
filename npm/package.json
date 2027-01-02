@@ -1,0 +1,19 @@
+{
+  "name": "@mdabydeen/metron",
+  "version": "0.0.0",
+  "description": "A context-disciplined terminal coding agent for local models",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/mdabydeen/metron",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mdabydeen/metron.git",
+    "directory": "npm"
+  },
+  "keywords": ["cli", "coding-agent", "ollama", "local-llm"],
+  "bin": { "metron": "metron.js" },
+  "files": ["bin", "metron.js", "LICENSE", "NOTICE"],
+  "os": ["darwin", "linux", "win32"],
+  "cpu": ["x64", "arm64"],
+  "engines": { "node": ">=18" },
+  "publishConfig": { "access": "public" }
+}
