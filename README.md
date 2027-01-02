@@ -88,7 +88,16 @@ The test suite needs none of these — see [Testing](#testing).
 
 ## Install
 
-To try a published binary, open the [latest release](https://github.com/mdabydeen/metron/releases/latest)
+With npm (Node.js 18 or later), on macOS, Linux or Windows:
+
+```bash
+npm install -g @mdabydeen/metron
+```
+
+The [npm package](https://www.npmjs.com/package/@mdabydeen/metron) contains the released binaries
+and runs no install script. It does not install ripgrep, git or Universal Ctags.
+
+To download a published binary yourself, open the [latest release](https://github.com/mdabydeen/metron/releases/latest)
 and choose the archive for your platform: `darwin_arm64`, `darwin_amd64`, `linux_arm64`,
 `linux_amd64`, `windows_amd64` or `windows_arm64`. Each archive includes the `metron` binary and its runtime documentation.
 
